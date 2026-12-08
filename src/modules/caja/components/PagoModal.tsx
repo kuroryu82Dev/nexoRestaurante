@@ -3,6 +3,8 @@ import type { FormEvent, KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { redondear } from '../store/caja.store';
 import { editarImporte, esImporteValido } from '../utils/importe';
+import { editarReferencia, resolverCampoCaptura } from '../utils/capturaPago';
+import type { CampoCaptura, CampoImporte } from '../utils/capturaPago';
 import { TecladoNumerico } from './TecladoNumerico';
 import type { CanalCobro, Cuenta, MetodoPago, RegistrarPagoParams, TipoPropina } from '../types/pago.types';
 
@@ -12,9 +14,9 @@ interface Props {
     onConfirm: (params: RegistrarPagoParams) => void;
 }
 
-type CampoImporte = 'propina' | 'efectivo' | 'tarjeta';
-const etiquetas: Record<CampoImporte, string> = {
+const etiquetas: Record<CampoCaptura, string> = {
     propina: 'Propina opcional', efectivo: 'Efectivo recibido', tarjeta: 'Importe con tarjeta',
+    referencia: 'Referencia de terminal',
 };
 
 export function PagoModal({ cuenta, onClose, onConfirm }: Props) {
@@ -24,11 +26,12 @@ export function PagoModal({ cuenta, onClose, onConfirm }: Props) {
     const [propina, setPropina] = useState('0');
     const [efectivo, setEfectivo] = useState('');
     const [tarjeta, setTarjeta] = useState('');
-    const [campoSeleccionado, setCampoSeleccionado] = useState<CampoImporte>('efectivo');
+    const [campoSeleccionado, setCampoSeleccionado] = useState<CampoCaptura>('efectivo');
     const [referencia, setReferencia] = useState('');
     const [error, setError] = useState('');
     const enviando = useRef(false);
     const dialogo = useRef<HTMLDialogElement>(null);
+    const referenciaInput = useRef<HTMLInputElement>(null);
     useEffect(() => {
         const focoAnterior = document.activeElement as HTMLElement | null;
         const elemento = dialogo.current;
@@ -37,12 +40,21 @@ export function PagoModal({ cuenta, onClose, onConfirm }: Props) {
     }, []);
 
     // El teclado siempre apunta a un campo visible al cambiar de método.
-    const campoActivo = metodo === 'TARJETA' ? 'propina'
-        : campoSeleccionado === 'tarjeta' && metodo !== 'MIXTO' ? 'efectivo' : campoSeleccionado;
-    const valores = { propina, efectivo, tarjeta };
+    const campoActivo = resolverCampoCaptura(campoSeleccionado, metodo);
+    const valores = { propina, efectivo, tarjeta, referencia };
     const setters = { propina: setPropina, efectivo: setEfectivo, tarjeta: setTarjeta };
-    const capturar = (campo: CampoImporte, tecla: string) => {
-        setters[campo]((valor) => editarImporte(valor, tecla));
+    const capturar = (campo: CampoCaptura, tecla: string) => {
+        if (campo === 'referencia') {
+            const input = referenciaInput.current;
+            const resultado = editarReferencia(referencia, tecla,
+                input?.selectionStart ?? referencia.length, input?.selectionEnd ?? referencia.length);
+            setReferencia(resultado.valor);
+            requestAnimationFrame(() => {
+                input?.setSelectionRange(resultado.cursor, resultado.cursor);
+            });
+        } else {
+            setters[campo]((valor) => editarImporte(valor, tecla));
+        }
         setError('');
     };
     const tecladoFisico = (evento: KeyboardEvent<HTMLInputElement>, campo: CampoImporte) => {
@@ -124,13 +136,19 @@ export function PagoModal({ cuenta, onClose, onConfirm }: Props) {
                     {metodo !== 'TARJETA' && <label className="block">{etiquetas.efectivo}{campoNumerico('efectivo')}</label>}
                     <p id="ayuda-importes" className="text-xs text-slate-500">Captura los importes con el teclado del POS.</p>
                     {metodo !== 'EFECTIVO' && <>
-                        <label className="block">Referencia de terminal (opcional)<input className={campo} maxLength={100} value={referencia} onChange={(e) => setReferencia(e.target.value)} /></label>
+                        <label className="block">Referencia de terminal (opcional)<input ref={referenciaInput}
+                            className={`${campo} ${campoActivo === 'referencia' ? 'border-blue-600 bg-blue-50 ring-2 ring-blue-500' : ''}`}
+                            maxLength={100} value={referencia}
+                            onFocus={() => setCampoSeleccionado('referencia')}
+                            onClick={() => setCampoSeleccionado('referencia')}
+                            onChange={(e) => { setReferencia(e.target.value); setError(''); }} /></label>
                         <p className="text-sm text-slate-500">Confirma la aprobación en la terminal antes de registrar el pago.</p>
                     </>}
                 </div>
                 <div className="md:row-span-2">
                     <TecladoNumerico etiqueta={etiquetas[campoActivo]} valor={valores[campoActivo]}
-                        sufijo={campoActivo === 'propina' && modoPropina === 'PORCENTAJE' ? '%' : 'MXN'}
+                        esReferencia={campoActivo === 'referencia'}
+                        sufijo={campoActivo === 'referencia' ? '' : campoActivo === 'propina' && modoPropina === 'PORCENTAJE' ? '%' : 'MXN'}
                         onTecla={(tecla) => capturar(campoActivo, tecla)}
                         onExacto={campoActivo === 'efectivo' && efectivoNecesario >= 0 && efectivoNecesario <= 99999999
                             ? () => { setEfectivo(efectivoNecesario.toFixed(2)); setError(''); } : undefined} />

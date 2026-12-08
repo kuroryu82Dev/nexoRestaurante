@@ -174,3 +174,26 @@ test('teclado numérico conserva centavos y evita decimales duplicados', () => {
     for (const invalido of ['', '-1', '1.234', '1..2', 'NaN', '100000000']) assert.equal(esImporteValido(invalido), false);
     for (const valido of ['0', '200', '0.50', '10.', '99999999.99']) assert.equal(esImporteValido(valido), true);
 });
+
+const { resolverCampoCaptura, editarReferencia } = require('../src/modules/caja/utils/capturaPago.ts');
+test('al seleccionar referencia tras tarjeta, efectivo y propina, el teclado cambia de destino', () => {
+    for (const metodo of ['MIXTO', 'TARJETA']) {
+        assert.equal(resolverCampoCaptura('referencia', metodo), 'referencia');
+    }
+    assert.equal(resolverCampoCaptura('tarjeta', 'MIXTO'), 'tarjeta');
+    assert.equal(resolverCampoCaptura('efectivo', 'MIXTO'), 'efectivo');
+    assert.equal(resolverCampoCaptura('propina', 'MIXTO'), 'propina');
+    assert.equal(resolverCampoCaptura('referencia', 'EFECTIVO'), 'efectivo');
+    assert.equal(resolverCampoCaptura('efectivo', 'TARJETA'), 'propina');
+    assert.equal(resolverCampoCaptura('tarjeta', 'EFECTIVO'), 'efectivo');
+});
+test('referencia conserva ceros, inserta en el cursor y permite reemplazar o borrar selección', () => {
+    assert.deepEqual(editarReferencia('00', '1'), { valor: '001', cursor: 3 });
+    assert.deepEqual(editarReferencia('AB12', '00', 2, 2), { valor: 'AB0012', cursor: 4 });
+    assert.deepEqual(editarReferencia('AB12', '9', 2, 4), { valor: 'AB9', cursor: 3 });
+    assert.deepEqual(editarReferencia('AB12', 'BORRAR', 2, 2), { valor: 'A12', cursor: 1 });
+    assert.deepEqual(editarReferencia('AB12', 'BORRAR', 2, 4), { valor: 'AB', cursor: 2 });
+    assert.deepEqual(editarReferencia('AB12', 'LIMPIAR'), { valor: '', cursor: 0 });
+    assert.deepEqual(editarReferencia('AB12', 'BORRAR', 0, 0), { valor: 'AB12', cursor: 0 });
+    assert.deepEqual(editarReferencia('0'.repeat(100), '1'), { valor: '0'.repeat(100), cursor: 100 });
+});

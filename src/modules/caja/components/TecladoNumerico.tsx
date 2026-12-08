@@ -2,16 +2,17 @@
     etiqueta: string;
     valor: string;
     sufijo?: string;
+    esReferencia?: boolean;
     onTecla: (tecla: string) => void;
     onExacto?: () => void;
 }
 
-export function TecladoNumerico({ etiqueta, valor, sufijo = 'MXN', onTecla, onExacto }: Props) {
+export function TecladoNumerico({ etiqueta, valor, sufijo = 'MXN', esReferencia = false, onTecla, onExacto }: Props) {
     return (
         <aside aria-label="Teclado numérico de cobro" className="rounded-2xl border border-slate-200 bg-slate-50 p-4 md:sticky md:top-0 md:self-start">
             <p className="text-sm font-semibold text-slate-600">{etiqueta}</p>
             <div className="mt-2 flex min-h-16 items-center justify-between gap-2 rounded-xl bg-white px-3 py-2">
-                <output aria-label={`Valor de ${etiqueta}`} className="min-w-0 break-all text-3xl font-bold tabular-nums">{valor || '0'}</output>
+                <output aria-label={`Valor de ${etiqueta}`} className={`min-w-0 break-all font-bold tabular-nums ${esReferencia ? 'text-xl' : 'text-3xl'}`}>{valor || (esReferencia ? 'Sin referencia' : '0')}</output>
                 <span className="text-xs font-semibold text-slate-500">{sufijo}</span>
             </div>
             <div className="mt-3 grid grid-cols-3 gap-2">
@@ -29,7 +30,9 @@ export function TecladoNumerico({ etiqueta, valor, sufijo = 'MXN', onTecla, onEx
             </div>
             {onExacto && <button type="button" onPointerDown={(e) => e.preventDefault()} onClick={onExacto}
                 className="mt-3 min-h-12 w-full touch-manipulation rounded-xl bg-blue-100 px-3 font-semibold text-blue-800 hover:bg-blue-200">Importe exacto</button>}
-            <p className="mt-3 text-xs text-slate-500">Toca un campo de importe para capturarlo aquí.</p>
+            <p className="mt-3 text-xs text-slate-500">{esReferencia
+                ? 'Los números se capturan en la referencia. Para letras, usa el teclado del dispositivo.'
+                : 'Toca un campo de importe o la referencia para capturarlo aquí.'}</p>
         </aside>
     );
 }
