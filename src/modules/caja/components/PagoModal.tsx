@@ -1,7 +1,9 @@
 ﻿import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { redondear } from '../store/caja.store';
+import { editarImporte, esImporteValido } from '../utils/importe';
+import { TecladoNumerico } from './TecladoNumerico';
 import type { CanalCobro, Cuenta, MetodoPago, RegistrarPagoParams, TipoPropina } from '../types/pago.types';
 
 interface Props {
@@ -10,6 +12,11 @@ interface Props {
     onConfirm: (params: RegistrarPagoParams) => void;
 }
 
+type CampoImporte = 'propina' | 'efectivo' | 'tarjeta';
+const etiquetas: Record<CampoImporte, string> = {
+    propina: 'Propina opcional', efectivo: 'Efectivo recibido', tarjeta: 'Importe con tarjeta',
+};
+
 export function PagoModal({ cuenta, onClose, onConfirm }: Props) {
     const [metodo, setMetodo] = useState<MetodoPago>('EFECTIVO');
     const [canal, setCanal] = useState<CanalCobro>('CAJA');
@@ -17,6 +24,7 @@ export function PagoModal({ cuenta, onClose, onConfirm }: Props) {
     const [propina, setPropina] = useState('0');
     const [efectivo, setEfectivo] = useState('');
     const [tarjeta, setTarjeta] = useState('');
+    const [campoSeleccionado, setCampoSeleccionado] = useState<CampoImporte>('efectivo');
     const [referencia, setReferencia] = useState('');
     const [error, setError] = useState('');
     const enviando = useRef(false);
@@ -28,8 +36,34 @@ export function PagoModal({ cuenta, onClose, onConfirm }: Props) {
         return () => { elemento?.close(); focoAnterior?.focus(); };
     }, []);
 
+    // El teclado siempre apunta a un campo visible al cambiar de método.
+    const campoActivo = metodo === 'TARJETA' ? 'propina'
+        : campoSeleccionado === 'tarjeta' && metodo !== 'MIXTO' ? 'efectivo' : campoSeleccionado;
+    const valores = { propina, efectivo, tarjeta };
+    const setters = { propina: setPropina, efectivo: setEfectivo, tarjeta: setTarjeta };
+    const capturar = (campo: CampoImporte, tecla: string) => {
+        setters[campo]((valor) => editarImporte(valor, tecla));
+        setError('');
+    };
+    const tecladoFisico = (evento: KeyboardEvent<HTMLInputElement>, campo: CampoImporte) => {
+        if (evento.ctrlKey || evento.metaKey || evento.altKey) return;
+        const tecla = evento.key === 'Backspace' ? 'BORRAR' : evento.key === 'Delete' ? 'LIMPIAR' : evento.key;
+        if (/^(\d|\.|,|BORRAR|LIMPIAR)$/.test(tecla)) {
+            evento.preventDefault();
+            capturar(campo, tecla);
+        }
+    };
+    const campo = 'mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2';
+    const campoNumerico = (nombre: CampoImporte) => (
+        <input type="text" inputMode="none" readOnly value={valores[nombre]}
+            aria-describedby="ayuda-importes" aria-label={etiquetas[nombre]}
+            onFocus={() => setCampoSeleccionado(nombre)} onClick={() => setCampoSeleccionado(nombre)}
+            onKeyDown={(evento) => tecladoFisico(evento, nombre)}
+            className={`${campo} cursor-pointer tabular-nums ${campoActivo === nombre ? 'border-blue-600 bg-blue-50 ring-2 ring-blue-500' : ''}`} />
+    );
+
     const valorPropina = Number(propina);
-    const propinaValida = propina.trim() !== '' && Number.isFinite(valorPropina) && valorPropina >= 0;
+    const propinaValida = esImporteValido(propina);
     const importePropina = propinaValida ? redondear(modoPropina === 'MONTO' ? valorPropina : cuenta.subtotal * valorPropina / 100) : 0;
     const total = redondear(cuenta.subtotal + importePropina);
     const importeTarjeta = metodo === 'TARJETA' ? total : metodo === 'MIXTO' ? Number(tarjeta) : 0;
@@ -39,7 +73,15 @@ export function PagoModal({ cuenta, onClose, onConfirm }: Props) {
     const confirmar = (evento: FormEvent) => {
         evento.preventDefault();
         if (enviando.current) return;
-        if (!propinaValida) { setError('Captura una propina válida o cero.'); return; }
+        if (!propinaValida) {
+            setError('Captura una propina válida o cero.'); setCampoSeleccionado('propina'); return;
+        }
+        if (metodo === 'MIXTO' && (!esImporteValido(tarjeta) || importeTarjeta <= 0 || importeTarjeta >= total)) {
+            setError('La tarjeta debe cubrir una parte del total.'); setCampoSeleccionado('tarjeta'); return;
+        }
+        if (metodo !== 'TARJETA' && (!esImporteValido(efectivo) || Number(efectivo) < efectivoNecesario)) {
+            setError('Captura efectivo suficiente para cubrir la cuenta.'); setCampoSeleccionado('efectivo'); return;
+        }
         enviando.current = true;
         try {
             onConfirm({ cuentaId: cuenta.id, metodoPago: metodo, canalCobro: canal,
@@ -51,46 +93,58 @@ export function PagoModal({ cuenta, onClose, onConfirm }: Props) {
             setError(e instanceof Error ? e.message : 'No se pudo registrar el pago.');
         } finally { enviando.current = false; }
     };
-    const campo = 'mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2';
+
     return createPortal(
         <dialog ref={dialogo} aria-labelledby="titulo-pago" onCancel={onClose}
-            className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-lg overflow-y-auto rounded-2xl bg-white p-5 text-slate-900 shadow-xl backdrop:bg-black/50">
-            <form onSubmit={confirmar} className="space-y-4">
-                <div className="flex items-center justify-between gap-3">
+            className="fixed inset-0 m-auto max-h-[94dvh] w-[calc(100%_-_1.5rem)] max-w-4xl overflow-y-auto rounded-2xl bg-white p-4 text-slate-900 shadow-xl backdrop:bg-black/50 md:p-5">
+            <form onSubmit={confirmar} className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_18rem] md:gap-x-6">
+                <div className="flex items-center justify-between gap-3 md:col-span-2">
                     <h2 id="titulo-pago" className="text-xl font-bold">Cobrar cuenta</h2>
                     <button type="button" onClick={onClose} aria-label="Cerrar cobro" className="min-h-11 rounded-xl px-4 hover:bg-slate-100">Cerrar</button>
                 </div>
-                <p>Consumo: <strong>{formato(cuenta.subtotal)}</strong></p>
-                <label className="block">Método de pago
-                    <select className={campo} value={metodo} onChange={(e) => setMetodo(e.target.value as MetodoPago)}>
-                        <option value="EFECTIVO">Efectivo</option><option value="TARJETA">Tarjeta</option><option value="MIXTO">Efectivo y tarjeta</option>
-                    </select>
-                </label>
-                <label className="block">Canal de cobro
-                    <select className={campo} value={canal} onChange={(e) => setCanal(e.target.value as CanalCobro)}>
-                        <option value="CAJA">Caja</option><option value="MESERO_EFECTIVO">Mesero en efectivo</option><option value="MESERO_TERMINAL">Mesero con terminal</option>
-                    </select>
-                </label>
-                <div className="grid grid-cols-2 gap-3">
-                    <label>Tipo de propina<select className={campo} value={modoPropina} onChange={(e) => setModoPropina(e.target.value as TipoPropina)}>
-                        <option value="MONTO">Monto ($)</option><option value="PORCENTAJE">Porcentaje (%)</option>
-                    </select></label>
-                    <label>Propina opcional<input className={campo} type="number" inputMode="decimal" min="0" max="99999999" step="0.01" required value={propina} onChange={(e) => setPropina(e.target.value)} /></label>
+                <div className="min-w-0 space-y-3">
+                    <p>Consumo: <strong>{formato(cuenta.subtotal)}</strong></p>
+                    <label className="block">Método de pago
+                        <select className={campo} value={metodo} onChange={(e) => { setMetodo(e.target.value as MetodoPago); setError(''); }}>
+                            <option value="EFECTIVO">Efectivo</option><option value="TARJETA">Tarjeta</option><option value="MIXTO">Efectivo y tarjeta</option>
+                        </select>
+                    </label>
+                    <label className="block">Canal de cobro
+                        <select className={campo} value={canal} onChange={(e) => setCanal(e.target.value as CanalCobro)}>
+                            <option value="CAJA">Caja</option><option value="MESERO_EFECTIVO">Mesero en efectivo</option><option value="MESERO_TERMINAL">Mesero con terminal</option>
+                        </select>
+                    </label>
+                    <div className="grid grid-cols-2 gap-3">
+                        <label>Tipo de propina<select className={campo} value={modoPropina} onChange={(e) => setModoPropina(e.target.value as TipoPropina)}>
+                            <option value="MONTO">Monto ($)</option><option value="PORCENTAJE">Porcentaje (%)</option>
+                        </select></label>
+                        <label>{etiquetas.propina}{campoNumerico('propina')}</label>
+                    </div>
+                    {metodo === 'MIXTO' && <label className="block">{etiquetas.tarjeta}{campoNumerico('tarjeta')}</label>}
+                    {metodo !== 'TARJETA' && <label className="block">{etiquetas.efectivo}{campoNumerico('efectivo')}</label>}
+                    <p id="ayuda-importes" className="text-xs text-slate-500">Captura los importes con el teclado del POS.</p>
+                    {metodo !== 'EFECTIVO' && <>
+                        <label className="block">Referencia de terminal (opcional)<input className={campo} maxLength={100} value={referencia} onChange={(e) => setReferencia(e.target.value)} /></label>
+                        <p className="text-sm text-slate-500">Confirma la aprobación en la terminal antes de registrar el pago.</p>
+                    </>}
                 </div>
-                {metodo === 'MIXTO' && <label className="block">Importe con tarjeta<input className={campo} type="number" inputMode="decimal" min="0.01" max={Math.max(0, total - 0.01)} step="0.01" required value={tarjeta} onChange={(e) => setTarjeta(e.target.value)} /></label>}
-                {metodo !== 'TARJETA' && <label className="block">Efectivo recibido<input className={campo} type="number" inputMode="decimal" min={Math.max(0, efectivoNecesario)} max="99999999" step="0.01" required value={efectivo} onChange={(e) => setEfectivo(e.target.value)} /></label>}
-                {metodo !== 'EFECTIVO' && <>
-                    <label className="block">Referencia de terminal (opcional)<input className={campo} maxLength={100} value={referencia} onChange={(e) => setReferencia(e.target.value)} /></label>
-                    <p className="text-sm text-slate-500">Confirma la aprobación en la terminal antes de registrar el pago.</p>
-                </>}
-                <div aria-live="polite" className="space-y-1 rounded-xl bg-slate-100 p-4">
-                    <p>Propina: {formato(importePropina)}</p>
-                    <p className="text-xl font-bold">Total a cobrar: {formato(total)}</p>
-                    {metodo === 'MIXTO' && <p>Efectivo a cubrir: {formato(efectivoNecesario)}</p>}
-                    {metodo !== 'TARJETA' && <p className="font-semibold">Cambio: {formato(cambio)}</p>}
+                <div className="md:row-span-2">
+                    <TecladoNumerico etiqueta={etiquetas[campoActivo]} valor={valores[campoActivo]}
+                        sufijo={campoActivo === 'propina' && modoPropina === 'PORCENTAJE' ? '%' : 'MXN'}
+                        onTecla={(tecla) => capturar(campoActivo, tecla)}
+                        onExacto={campoActivo === 'efectivo' && efectivoNecesario >= 0 && efectivoNecesario <= 99999999
+                            ? () => { setEfectivo(efectivoNecesario.toFixed(2)); setError(''); } : undefined} />
                 </div>
-                {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-red-700">{error}</p>}
-                <button type="submit" className="min-h-12 w-full rounded-xl bg-green-700 px-4 py-3 font-bold text-white hover:bg-green-800">Confirmar pago</button>
+                <div className="space-y-3 md:col-start-1">
+                    <div aria-live="polite" className="space-y-1 rounded-xl bg-slate-100 p-4">
+                        <p>Propina: {formato(importePropina)}</p>
+                        <p className="text-xl font-bold">Total a cobrar: {formato(total)}</p>
+                        {metodo === 'MIXTO' && <p>Efectivo a cubrir: {formato(efectivoNecesario)}</p>}
+                        {metodo !== 'TARJETA' && <p className="font-semibold">Cambio: {formato(cambio)}</p>}
+                    </div>
+                    {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-red-700">{error}</p>}
+                    <button type="submit" className="min-h-12 w-full rounded-xl bg-green-700 px-4 py-3 font-bold text-white hover:bg-green-800">Confirmar pago</button>
+                </div>
             </form>
         </dialog>, document.body
     );

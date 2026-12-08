@@ -154,3 +154,23 @@ test('no genera cuentas sin consumo ni permite mezclar esquemas', () => {
     assert.throws(() => caja().generarCuentasPorComensal(orden));
     assert.equal(caja().obtenerCuentasPorOrden(orden.id).length, 1);
 });
+
+const { editarImporte, esImporteValido } = require('../src/modules/caja/utils/importe.ts');
+test('teclado numérico conserva centavos y evita decimales duplicados', () => {
+    let valor = '';
+    for (const tecla of ['2', '0', '0', '.', '5', '0']) valor = editarImporte(valor, tecla);
+    assert.equal(valor, '200.50');
+    assert.equal(editarImporte(valor, '1'), '200.50');
+    assert.equal(editarImporte(valor, '.'), '200.50');
+    assert.equal(editarImporte(valor, 'BORRAR'), '200.5');
+    assert.equal(editarImporte(valor, 'LIMPIAR'), '');
+    assert.equal(editarImporte('', '.'), '0.');
+    assert.equal(editarImporte('0', '5'), '5');
+    assert.equal(editarImporte('5', '00'), '500');
+    assert.equal(editarImporte('', '00'), '0');
+    assert.equal(editarImporte('99999999', '9'), '99999999');
+    assert.equal(editarImporte('1', ','), '1.');
+    assert.equal(editarImporte('1', '-'), '1');
+    for (const invalido of ['', '-1', '1.234', '1..2', 'NaN', '100000000']) assert.equal(esImporteValido(invalido), false);
+    for (const valido of ['0', '200', '0.50', '10.', '99999999.99']) assert.equal(esImporteValido(valido), true);
+});
