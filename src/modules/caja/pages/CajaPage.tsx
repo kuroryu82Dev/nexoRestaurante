@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useOrdenStore } from '../../ordenes/store/orden.store';
 import { useCajaStore } from '../store/caja.store';
 import { CuentaCard } from '../components/CuentaCard';
@@ -14,10 +14,18 @@ export function CajaPage() {
     const [mensaje, setMensaje] = useState('');
     const [error, setError] = useState('');
     const [ultimoPago, setUltimoPago] = useState<Pago | null>(null);
+    useEffect(() => {
+        if (!ultimoPago) return;
+        const temporizador = window.setTimeout(() => {
+            setMensaje('');
+            setUltimoPago(null);
+        }, 6000);
+        return () => window.clearTimeout(temporizador);
+    }, [ultimoPago]);
     const cuentaSeleccionada = cuentas.find((c) => c.id === cuentaId);
     const ordenesActivas = ordenes.filter((o) => o.estado !== 'PAGADA' && o.estado !== 'CANCELADA');
     const ejecutar = (accion: () => unknown) => {
-        setError(''); setMensaje('');
+        setError(''); setMensaje(''); setUltimoPago(null);
         try { accion(); } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo completar la operación.'); }
     };
     const confirmarPago = (params: RegistrarPagoParams) => {
