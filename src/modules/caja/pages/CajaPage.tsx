@@ -1,318 +1,94 @@
-/*
-|--------------------------------------------------------------------------
-| Archivo: CajaPage.tsx
-|--------------------------------------------------------------------------
-| Función:
-| Pantalla principal de Caja.
-| Permite:
-| - Visualizar órdenes activas
-| - Generar cuentas
-| - Visualizar cuentas activas
-| - Reemplazar cuentas
-|--------------------------------------------------------------------------
-| Módulo: Caja
-| Sprint: 2.5.1
-|--------------------------------------------------------------------------
-*/
-
-import { useMemo } from 'react';
-
+﻿import { useState } from 'react';
 import { useOrdenStore } from '../../ordenes/store/orden.store';
 import { useCajaStore } from '../store/caja.store';
-
 import { CuentaCard } from '../components/CuentaCard';
-
-import type { Cuenta } from '../types/pago.types';
-import type { Orden } from '../../ordenes/types/orden.types';
+import { PagoModal } from '../components/PagoModal';
+import { ResumenPago } from '../components/ResumenPago';
+import type { Pago, RegistrarPagoParams } from '../types/pago.types';
 
 export function CajaPage() {
-    const { ordenes } = useOrdenStore();
-
-    const {
-        generarCuentaCompleta,
-        generarCuentasPorComensal,
-        obtenerCuentasPorOrden,
-        obtenerEstadoCobranzaOrden,
-        puedeCambiarTipoCuenta,
-        reemplazarCuentasPorCuentaCompleta,
-    } = useCajaStore();
-
-    const ordenesActivas = useMemo(() => {
-        return ordenes.filter(
-            (orden) =>
-                orden.estado !== 'PAGADA' &&
-                orden.estado !== 'CANCELADA'
-        );
-    }, [ordenes]);
-
-    const obtenerCuentasActivas = (
-        ordenId: string
-    ) => {
-        return obtenerCuentasPorOrden(
-            ordenId
-        ).filter(
-            (cuenta) =>
-                cuenta.estado !==
-                'REEMPLAZADA' &&
-                cuenta.estado !== 'CANCELADA'
-        );
+    const ordenes = useOrdenStore((state) => state.ordenes);
+    const { cuentas, generarCuentaCompleta, generarCuentasPorComensal, registrarPago,
+        reemplazarCuentasPorCuentaCompleta, cancelarCuentasPendientesPorOrden } = useCajaStore();
+    const [cuentaId, setCuentaId] = useState<string | null>(null);
+    const [mensaje, setMensaje] = useState('');
+    const [error, setError] = useState('');
+    const [ultimoPago, setUltimoPago] = useState<Pago | null>(null);
+    const cuentaSeleccionada = cuentas.find((c) => c.id === cuentaId);
+    const ordenesActivas = ordenes.filter((o) => o.estado !== 'PAGADA' && o.estado !== 'CANCELADA');
+    const ejecutar = (accion: () => unknown) => {
+        setError(''); setMensaje('');
+        try { accion(); } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo completar la operación.'); }
     };
-
-    const generarCompleta = (
-        orden: Orden
-    ) => {
-        generarCuentaCompleta(orden);
+    const confirmarPago = (params: RegistrarPagoParams) => {
+        const pago = registrarPago(params);
+        setUltimoPago(pago);
+        setCuentaId(null);
+        const orden = useOrdenStore.getState().ordenes.find((o) => o.id === cuentaSeleccionada?.ordenId);
+        setMensaje(orden?.estado === 'PAGADA'
+            ? `Orden ${orden.folio} liquidada.${orden.mesaId ? ' La mesa está disponible.' : ''}`
+            : 'Pago registrado. La orden tiene cuentas pendientes.');
+        setError('');
     };
-
-    const generarPorComensal = (
-        orden: Orden
-    ) => {
-        generarCuentasPorComensal(orden);
-    };
-
-    const reemplazarCuentas = (
-        orden: Orden
-    ) => {
-        const confirmado = window.confirm(
-            '¿Desea reemplazar las cuentas actuales por una cuenta completa?'
-        );
-
-        if (!confirmado) return;
-
-        reemplazarCuentasPorCuentaCompleta(
-            orden
-        );
-    };
-
-    const cobrarCuenta = (
-        cuenta: Cuenta
-    ) => {
-        console.log(
-            'Cobrar cuenta',
-            cuenta
-        );
-
-        // Próximo sprint:
-        // Abrir PagoModal
-    };
-
-    const obtenerNombresComensales = (
-        cuenta: Cuenta,
-        orden: Orden
-    ) => {
-        return orden.comensales
-            .filter((comensal) =>
-                cuenta.comensalesIds.includes(
-                    comensal.id
-                )
-            )
-            .map(
-                (comensal) =>
-                    comensal.nombre
-            );
-    };
-
+    const boton = 'min-h-11 rounded-xl px-4 py-2 font-semibold text-white';
     return (
-        <div className="p-6">
-            <div className="mb-6">
-                <h1 className="text-3xl font-bold">
-                    Caja
-                </h1>
-
-                <p className="text-slate-500">
-                    Administración de cuentas
-                    y pagos
-                </p>
-            </div>
-
-            <div className="space-y-5">
-                {ordenesActivas.length === 0 && (
-                    <div className="rounded-2xl bg-white p-10 text-center shadow">
-                        <p className="text-slate-400">
-                            No existen órdenes
-                            activas.
-                        </p>
-                    </div>
-                )}
-
-                {ordenesActivas.map(
-                    (orden) => {
-                        const cuentas =
-                            obtenerCuentasActivas(
-                                orden.id
-                            );
-
-                        const tieneCuentas =
-                            cuentas.length > 0;
-
-                        const puedeCambiar =
-                            puedeCambiarTipoCuenta(
-                                orden.id
-                            );
-
-                        const estadoCobranza =
-                            obtenerEstadoCobranzaOrden(
-                                orden.id
-                            );
-
-                        const totalOrden =
-                            orden.comensales.reduce(
-                                (
-                                    total,
-                                    comensal
-                                ) =>
-                                    total +
-                                    comensal.subtotal,
-                                0
-                            );
-
-                        return (
-                            <div
-                                key={orden.id}
-                                className="rounded-2xl bg-white p-5 shadow"
-                            >
-                                <div className="flex flex-wrap items-start justify-between gap-4">
-                                    <div>
-                                        <h2 className="text-2xl font-bold">
-                                            {orden.tipo ===
-                                                'PARA_LLEVAR'
-                                                ? orden.folio
-                                                : orden.mesaId}
-                                        </h2>
-
-                                        <p className="text-slate-500">
-                                            {
-                                                orden
-                                                    .comensales
-                                                    .length
-                                            }{' '}
-                                            comensales
-                                        </p>
-
-                                        {estadoCobranza.totalCuentas >
-                                            0 && (
-                                                <div className="mt-2">
-                                                    <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">
-                                                        {
-                                                            estadoCobranza.cuentasPendientes
-                                                        }
-                                                        /
-                                                        {
-                                                            estadoCobranza.totalCuentas
-                                                        }{' '}
-                                                        cuentas
-                                                        pendientes
-                                                    </span>
-                                                </div>
-                                            )}
-                                    </div>
-
-                                    <div className="text-right">
-                                        <p className="text-sm text-slate-500">
-                                            Total Orden
-                                        </p>
-
-                                        <p className="text-3xl font-bold text-green-600">
-                                            $
-                                            {totalOrden.toFixed(
-                                                2
-                                            )}
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <div className="mt-5 border-t pt-4">
-                                    {!tieneCuentas && (
-                                        <>
-                                            <h3 className="mb-4 font-semibold">
-                                                Generar cuentas
-                                            </h3>
-
-                                            <div className="flex flex-wrap gap-3">
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        generarCompleta(
-                                                            orden
-                                                        )
-                                                    }
-                                                    className="rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white hover:bg-blue-700"
-                                                >
-                                                    Cuenta
-                                                    completa
-                                                </button>
-
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        generarPorComensal(
-                                                            orden
-                                                        )
-                                                    }
-                                                    className="rounded-xl bg-green-600 px-5 py-3 font-semibold text-white hover:bg-green-700"
-                                                >
-                                                    Por
-                                                    comensal
-                                                </button>
-                                            </div>
-                                        </>
-                                    )}
-
-                                    {tieneCuentas && (
-                                        <>
-                                            <div className="mb-4 flex items-center justify-between">
-                                                <h3 className="font-semibold">
-                                                    Cuentas
-                                                    activas
-                                                </h3>
-
-                                                {puedeCambiar && (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            reemplazarCuentas(
-                                                                orden
-                                                            )
-                                                        }
-                                                        className="rounded-xl bg-slate-800 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-900"
-                                                    >
-                                                        Reemplazar
-                                                        cuentas
-                                                    </button>
-                                                )}
-                                            </div>
-
-                                            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                                                {cuentas.map(
-                                                    (
-                                                        cuenta
-                                                    ) => (
-                                                        <CuentaCard
-                                                            key={
-                                                                cuenta.id
-                                                            }
-                                                            cuenta={
-                                                                cuenta
-                                                            }
-                                                            nombresComensales={obtenerNombresComensales(
-                                                                cuenta,
-                                                                orden
-                                                            )}
-                                                            onCobrar={
-                                                                cobrarCuenta
-                                                            }
-                                                        />
-                                                    )
-                                                )}
-                                            </div>
-                                        </>
-                                    )}
-                                </div>
+        <section className="space-y-5 p-4 md:p-6">
+            <div><h1 className="text-3xl font-bold">Caja</h1><p className="text-slate-500">Administración de cuentas y pagos</p></div>
+            {error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-red-700">{error}</p>}
+            {mensaje && <p role="status" className="rounded-xl bg-green-50 p-4 text-green-800">{mensaje}</p>}
+            {ultimoPago && <div className="max-w-lg"><ResumenPago pago={ultimoPago} /></div>}
+            {ordenesActivas.length === 0 && <p className="rounded-2xl bg-white p-8 text-center text-slate-500">No existen órdenes activas.</p>}
+            {ordenesActivas.map((orden) => {
+                const activas = cuentas.filter((c) => c.ordenId === orden.id && c.estado !== 'REEMPLAZADA' && c.estado !== 'CANCELADA');
+                const pagadas = activas.filter((c) => c.estado === 'PAGADA');
+                const pendientes = activas.filter((c) => c.estado !== 'PAGADA');
+                const totalOrden = orden.comensales.reduce((s, c) => s + c.subtotal, 0);
+                const saldo = activas.length ? pendientes.reduce((s, c) => s + c.subtotal, 0) : totalOrden;
+                return (
+                    <article key={orden.id} className="rounded-2xl bg-white p-5 shadow">
+                        <div className="flex flex-wrap justify-between gap-4">
+                            <div>
+                                <h2 className="text-2xl font-bold">{orden.mesaId ?? orden.clienteNombre ?? 'Para llevar'}</h2>
+                                <p className="text-sm text-slate-500">{orden.folio} · {orden.comensales.length} comensales</p>
+                                {activas.length > 0 && <p className="mt-2 text-sm text-amber-700">{pendientes.length}/{activas.length} cuentas pendientes</p>}
                             </div>
-                        );
-                    }
-                )}
-            </div>
-        </div>
+                            <div className="text-right"><p>Consumo: ${totalOrden.toFixed(2)}</p><p className="text-xl font-bold text-green-700">Saldo: ${saldo.toFixed(2)}</p><p className="text-xs text-slate-500">Propina opcional al cobrar</p></div>
+                        </div>
+                        <div className="mt-4 border-t border-slate-200 pt-4">
+                            {activas.length === 0 ? <div className="flex flex-wrap gap-3">
+                                <button className={`${boton} bg-blue-700`} onClick={() => ejecutar(() => generarCuentaCompleta(orden))}>Cuenta completa</button>
+                                <button className={`${boton} bg-green-700`} onClick={() => ejecutar(() => generarCuentasPorComensal(orden))}>Por comensal</button>
+                            </div> : <>
+                                {pagadas.length === 0 && <div className="mb-4 flex flex-wrap gap-3">
+                                    <button className={`${boton} bg-slate-800`} onClick={() => {
+                                        if (window.confirm('¿Reemplazar las cuentas pendientes por una cuenta completa?')) ejecutar(() => reemplazarCuentasPorCuentaCompleta(orden));
+                                    }}>Unificar cuenta</button>
+                                    <button className={`${boton} bg-blue-700`} onClick={() => ejecutar(() => {
+                                        cancelarCuentasPendientesPorOrden(orden.id);
+                                        setMensaje('Cuentas anuladas. Ya puedes volver a la orden para editar productos.');
+                                    })}>Volver a captura</button>
+                                </div>}
+                                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                                    {activas.map((cuenta) => <CuentaCard key={cuenta.id} cuenta={cuenta}
+                                        nombresComensales={orden.comensales.filter((c) => cuenta.comensalesIds.includes(c.id)).map((c) => c.nombre)}
+                                        onCobrar={(c) => { setCuentaId(c.id); setUltimoPago(null); setError(''); setMensaje(''); }} />)}
+                                </div>
+                            </>}
+                        </div>
+                    </article>
+                );
+            })}
+            <details className="rounded-2xl bg-white p-5 shadow">
+                <summary className="cursor-pointer font-bold">Historial de pagos ({cuentas.reduce((s, c) => s + c.pagos.length, 0)})</summary>
+                <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                    {cuentas.flatMap((c) => c.pagos.map((pago) => ({ pago, ordenId: c.ordenId })))
+                        .sort((a, b) => b.pago.fechaPago.localeCompare(a.pago.fechaPago)).map(({ pago, ordenId }) => <div key={pago.id}>
+                            <p className="mb-2 font-semibold">{ordenes.find((o) => o.id === ordenId)?.folio ?? ordenId}</p>
+                            <ResumenPago pago={pago} />
+                        </div>)}
+                </div>
+            </details>
+            {cuentaSeleccionada && <PagoModal key={cuentaSeleccionada.id} cuenta={cuentaSeleccionada} onClose={() => setCuentaId(null)} onConfirm={confirmarPago} />}
+        </section>
     );
 }

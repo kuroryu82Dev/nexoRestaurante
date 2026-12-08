@@ -72,7 +72,7 @@ export function CuentaCard({
     onReemplazar,
 }: Props) {
     const puedeCobrar =
-        cuenta.estado === 'PENDIENTE';
+        (cuenta.estado === 'PENDIENTE' || cuenta.estado === 'EN_COBRO');
 
     const puedeReemplazar =
         cuenta.estado === 'PENDIENTE';
@@ -141,7 +141,7 @@ export function CuentaCard({
                     Cobrar
                 </button>
 
-                <button
+                {onReemplazar && <button
                     type="button"
                     disabled={!puedeReemplazar}
                     onClick={() =>
@@ -153,7 +153,7 @@ export function CuentaCard({
                         }`}
                 >
                     Reemplazar
-                </button>
+                </button>}
             </div>
         </div>
     );

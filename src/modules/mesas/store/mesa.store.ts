@@ -17,7 +17,7 @@
 
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { Mesa } from '../types/mesa.types';
+import type { Mesa, MesaEstado } from '../types/mesa.types';
 
 interface MesaStore {
     mesas: Mesa[];
@@ -29,12 +29,16 @@ interface MesaStore {
     actualizarTotalMesa: (mesaId: string, total: number) => void;
 
     liberarMesa: (mesaId: string) => void;
+    cambiarEstadoMesa: (mesaId: string, estado: MesaEstado) => void;
 }
 
 export const useMesaStore = create<MesaStore>()(
     persist(
         (set) => ({
             mesas: [],
+            cambiarEstadoMesa: (mesaId, estado) => {
+                set((state) => ({ mesas: state.mesas.map((mesa) => mesa.id === mesaId ? { ...mesa, estado } : mesa) }));
+            },
 
             setMesas: (mesas) => {
                 set({ mesas });

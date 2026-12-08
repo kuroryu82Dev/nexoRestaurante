@@ -26,6 +26,7 @@ import { ProductoModal } from '../components/ProductoModal';
 import { ResumenOrden } from '../components/ResumenOrden';
 
 import { useOrdenStore } from '../store/orden.store';
+import { useCajaStore } from '../../caja/store/caja.store';
 import { useMesaStore } from '../../mesas/store/mesa.store';
 
 import type { Producto } from '../../catalogo/types/producto.types';
@@ -72,6 +73,9 @@ export function OrdenPage() {
     };
 
     const ordenActiva = obtenerOrdenActiva();
+    const cuentas = useCajaStore((state) => state.cuentas);
+    const ordenBloqueada = ordenActiva?.estado === 'CUENTA' || ordenActiva?.estado === 'PAGADA'
+        || cuentas.some((c) => c.ordenId === ordenActiva?.id && c.estado !== 'CANCELADA' && c.estado !== 'REEMPLAZADA');
 
     const [categoriaSeleccionada, setCategoriaSeleccionada] =
         useState(categoriasMock[0]?.id ?? '');
@@ -307,45 +311,54 @@ export function OrdenPage() {
                 </div>
             )}
 
-            <div className="grid min-h-0 flex-1 grid-cols-12 gap-3 overflow-hidden">
-                <div className="col-span-2 min-h-0 overflow-y-auto rounded-2xl">
-                    <ComensalesPanel
-                        comensales={ordenActiva?.comensales ?? []}
-                        seleccionado={comensalSeleccionadoId}
-                        onSeleccionar={(comensalId) => {
-                            limpiarMensajeError();
-                            seleccionarComensal(comensalId);
-                        }}
+            {ordenBloqueada && (
+                <div className="mb-3 shrink-0 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+                    La orden tiene cuentas generadas. Para modificar productos, vuelve a captura desde Caja antes de registrar pagos.
+                    <button type="button" onClick={() => navigate('/pagos')} className="ml-3 min-h-11 rounded-xl bg-amber-200 px-4 font-semibold">Ir a Caja</button>
+                </div>
+            )}
+            <fieldset disabled={ordenBloqueada} className="flex min-h-0 min-w-0 flex-1 flex-col disabled:opacity-60">
+                <div className="grid min-h-0 flex-1 grid-cols-12 gap-3 overflow-hidden">
+                    <div className="col-span-2 min-h-0 overflow-y-auto rounded-2xl">
+                        <ComensalesPanel
+                            comensales={ordenActiva?.comensales ?? []}
+                            seleccionado={comensalSeleccionadoId}
+                            onSeleccionar={(comensalId) => {
+                                limpiarMensajeError();
+                                seleccionarComensal(comensalId);
+                            }}
+                        />
+                    </div>
+
+                    <div className="col-span-3 min-h-0 overflow-y-auto rounded-2xl">
+                        <CategoriasPanel
+                            categorias={categoriasMock}
+                            seleccionada={categoriaSeleccionada}
+                            onSeleccionar={setCategoriaSeleccionada}
+                        />
+                    </div>
+
+                    <div className="col-span-7 min-h-0 overflow-y-auto rounded-2xl">
+                        <ProductosPanel
+                            productos={productosFiltrados}
+                            onSeleccionarProducto={abrirProducto}
+                        />
+                    </div>
+                </div>
+
+                <div className="shrink-0">
+                    <ResumenOrden
+                        orden={ordenActiva}
+                        total={totalOrden}
+                        onCancelarProducto={cancelarProducto}
+                        onEditarProducto={editarProductoOrden}
+                        onDuplicarProducto={duplicarProducto}
                     />
                 </div>
 
-                <div className="col-span-3 min-h-0 overflow-y-auto rounded-2xl">
-                    <CategoriasPanel
-                        categorias={categoriasMock}
-                        seleccionada={categoriaSeleccionada}
-                        onSeleccionar={setCategoriaSeleccionada}
-                    />
-                </div>
+            </fieldset>
 
-                <div className="col-span-7 min-h-0 overflow-y-auto rounded-2xl">
-                    <ProductosPanel
-                        productos={productosFiltrados}
-                        onSeleccionarProducto={abrirProducto}
-                    />
-                </div>
-            </div>
-
-            <div className="shrink-0">
-                <ResumenOrden
-                    orden={ordenActiva}
-                    total={totalOrden}
-                    onCancelarProducto={cancelarProducto}
-                    onEditarProducto={editarProductoOrden}
-                    onDuplicarProducto={duplicarProducto}
-                />
-            </div>
-
-            {modalProductoAbierto && (
+            {modalProductoAbierto && !ordenBloqueada && (
                 <ProductoModal
                     open
                     modo={modoProductoModal}

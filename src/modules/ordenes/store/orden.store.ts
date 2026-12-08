@@ -24,6 +24,7 @@ import type {
     Comensal,
     ModificadorSeleccionado,
     Orden,
+    OrdenEstado,
     OrdenTipo,
     ProductoCatalogo,
     ProductoOrden,
@@ -97,6 +98,7 @@ interface OrdenStore {
     calcularTotalPorOrdenId: (ordenId: string) => number;
 
     limpiarOrdenActiva: () => void;
+    cambiarEstadoOrden: (ordenId: string, estado: OrdenEstado) => void;
 }
 
 const crearId = () => {
@@ -222,6 +224,15 @@ export const useOrdenStore = create<OrdenStore>()(
         (set, get) => ({
             ordenes: [],
             ordenActivaId: null,
+            cambiarEstadoOrden: (ordenId, estado) => {
+                set((state) => ({
+                    ordenes: state.ordenes.map((orden) => orden.id === ordenId
+                        ? { ...orden, estado, fechaCierre: estado === 'PAGADA' ? new Date().toISOString() : orden.fechaCierre }
+                        : orden),
+                    ...(estado === 'PAGADA' && get().ordenActivaId === ordenId
+                        ? { ordenActivaId: null, comensalSeleccionadoId: null } : {}),
+                }));
+            },
             comensalSeleccionadoId: null,
             consecutivos: {
                 mesa: 0,
@@ -344,7 +355,7 @@ export const useOrdenStore = create<OrdenStore>()(
                 observaciones,
             }) => {
                 const ordenActivaId = get().ordenActivaId;
-                if (!ordenActivaId) return;
+                if (!ordenActivaId || !['ABIERTA', 'ENVIADA_COCINA'].includes(get().obtenerOrdenActiva()?.estado ?? '')) return;
 
                 const cantidadFinal = modificadores.length > 0 ? 1 : cantidad;
 
@@ -399,7 +410,7 @@ export const useOrdenStore = create<OrdenStore>()(
                 observaciones,
             }) => {
                 const ordenActivaId = get().ordenActivaId;
-                if (!ordenActivaId) return;
+                if (!ordenActivaId || !['ABIERTA', 'ENVIADA_COCINA'].includes(get().obtenerOrdenActiva()?.estado ?? '')) return;
 
                 const cantidadFinal = modificadores.length > 0 ? 1 : cantidad;
 
@@ -445,7 +456,7 @@ export const useOrdenStore = create<OrdenStore>()(
 
             cancelarProducto: ({ comensalId, productoOrdenId, motivo }) => {
                 const ordenActivaId = get().ordenActivaId;
-                if (!ordenActivaId) return;
+                if (!ordenActivaId || !['ABIERTA', 'ENVIADA_COCINA'].includes(get().obtenerOrdenActiva()?.estado ?? '')) return;
 
                 set((state) => ({
                     ordenes: state.ordenes.map((orden) => {
@@ -483,7 +494,7 @@ export const useOrdenStore = create<OrdenStore>()(
 
             duplicarProducto: ({ comensalId, productoOrdenId }) => {
                 const ordenActivaId = get().ordenActivaId;
-                if (!ordenActivaId) return;
+                if (!ordenActivaId || !['ABIERTA', 'ENVIADA_COCINA'].includes(get().obtenerOrdenActiva()?.estado ?? '')) return;
 
                 set((state) => ({
                     ordenes: state.ordenes.map((orden) => {

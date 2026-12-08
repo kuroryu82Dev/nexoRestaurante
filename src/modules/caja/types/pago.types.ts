@@ -44,6 +44,7 @@ export interface Pago {
     propina: number;
     total: number;
     efectivoRecibido?: number;
+    importeTarjeta?: number;
     cambio?: number;
     referencia?: string;
     fechaPago: string;
@@ -80,9 +81,8 @@ export interface RegistrarPagoParams {
     cuentaId: string;
     metodoPago: MetodoPago;
     canalCobro: CanalCobro;
-    subtotal: number;
     propina: Propina;
-    total: number;
     efectivoRecibido?: number;
+    importeTarjeta?: number;
     referencia?: string;
 }
