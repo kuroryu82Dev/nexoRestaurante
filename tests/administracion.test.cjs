@@ -15,6 +15,7 @@ const { convertir, desglosarReceta } = require('../src/modules/inventario/utils/
 const { useCatalogoStore } = require('../src/modules/catalogo/store/catalogo.store.ts');
 const { useOrdenStore } = require('../src/modules/ordenes/store/orden.store.ts');
 const { useCajaStore } = require('../src/modules/caja/store/caja.store.ts');
+const { useDatosMuestraStore } = require('../src/modules/administracion/store/datosMuestra.store.ts');
 const inv = () => useInventarioStore.getState();
 const admin = () => useAdminStore.getState();
 const ordenes = () => useOrdenStore.getState();
@@ -22,7 +23,7 @@ const producto = () => useCatalogoStore.getState().productos[0];
 const saldo = (id) => saldoInsumo(inv().insumos.find((i) => i.id === id), inv().movimientos);
 beforeEach(() => {
     storage.clear();
-    for (const store of [useAdminStore, useInventarioStore, useCatalogoStore, useOrdenStore, useCajaStore]) store.setState(store.getInitialState());
+    for (const store of [useAdminStore, useInventarioStore, useCatalogoStore, useOrdenStore, useCajaStore, useDatosMuestraStore]) store.setState(store.getInitialState());
 });
 function carne() {
     inv().guardarInsumo({ id: 'carne', nombre: 'Carne', categoria: 'Carnes', unidadBase: 'G', presentacionCompra: 'Bolsa', contenidoCompra: 1, unidadCompra: 'KG', costoReferencia: 200, rendimientoPorcentaje: 80, minimo: 1000, activo: true });
@@ -245,4 +246,74 @@ test('cancelación antes de preparar no descuenta ingredientes ni registra pérd
     assert.equal(saldo('carne').existencia, 10000);
     assert.equal(inv().consumos.length, 0);
     assert.equal(inv().perdidas.length, 0);
+});
+
+test('muestras cargan todas las pantallas con costos, movimientos y vino consistentes', async () => {
+    useDatosMuestraStore.getState().cargar();
+    assert.equal(admin().usuarios.length, 6);
+    assert.equal(inv().insumos.length, 11);
+    assert.equal(inv().proveedores.length, 3);
+    assert.equal(inv().compras.length, 3);
+    assert.equal(inv().recetas.length, 6);
+    assert.equal(inv().consumos.length, 5);
+    assert.equal(inv().perdidas.length, 1);
+    assert.equal(saldo('muestra-vino').existencia, 7500);
+    assert.equal(saldo('muestra-servilletas').existencia, 80);
+    for (const tipo of ['COMPRA', 'CONSUMO', 'MERMA', 'AJUSTE']) assert.ok(inv().movimientos.some((m) => m.tipo === tipo));
+    for (const r of inv().recetas) assert.ok(costearReceta(r).costoUnidad > 0);
+    assert.equal(costearReceta(inv().recetas.find((r) => r.id === 'muestra-receta-copa')).costoUnidad, 36);
+    assert.equal(admin().usuarioActivoId, 'admin-local');
+    const fecha = useDatosMuestraStore.getState().fechaCarga;
+    await useDatosMuestraStore.persist.rehydrate();
+    await useInventarioStore.persist.rehydrate();
+    assert.equal(useDatosMuestraStore.getState().fechaCarga, fecha);
+    assert.equal(saldo('muestra-vino').existencia, 7500);
+});
+
+test('muestras no se duplican ni reemplazan ejemplos que el usuario ya editó', () => {
+    useDatosMuestraStore.getState().cargar();
+    const insumo = inv().insumos.find((i) => i.id === 'muestra-vino');
+    inv().guardarInsumo({ ...insumo, nombre: 'Vino personalizado' });
+    const antes = inv(); const fecha = useDatosMuestraStore.getState().fechaCarga;
+    useDatosMuestraStore.getState().cargar();
+    assert.equal(inv(), antes);
+    assert.equal(inv().insumos.find((i) => i.id === insumo.id).nombre, 'Vino personalizado');
+    assert.equal(useDatosMuestraStore.getState().fechaCarga, fecha);
+});
+
+test('muestras preservan compras reales, usuarios, menú, recetas y configuración existentes', () => {
+    carne(); inv().guardarReceta(receta());
+    admin().guardarConfiguracion({ ...admin().configuracion, nombre: 'Mi restaurante', sucursal: 'Mi sucursal' });
+    const productoReal = producto();
+    useCatalogoStore.getState().guardarProducto({ ...productoReal, precio: 199 });
+    const compraReal = inv().compras[0];
+    const recetaReal = inv().recetas[0];
+    useDatosMuestraStore.getState().cargar();
+    assert.equal(inv().compras[0], compraReal);
+    assert.equal(inv().recetas.find((r) => r.id === recetaReal.id), recetaReal);
+    assert.equal(saldo('carne').existencia, 10000);
+    assert.equal(admin().configuracion.nombre, 'Mi restaurante');
+    assert.equal(admin().configuracion.sucursal, 'Mi sucursal');
+    assert.equal(useCatalogoStore.getState().productos.find((p) => p.id === productoReal.id).precio, 199);
+    assert.ok(inv().recetas.filter((r) => r.id.startsWith('muestra-') && r.destino !== 'PREPARACION').every((r) => r.destinoId.startsWith('muestra-')));
+});
+
+test('si falla una validación se revierte la carga completa de muestras', () => {
+    inv().guardarProveedor({ id: 'proveedor-propio', nombre: 'Abastos del Campo (muestra)', contacto: '', telefono: '', activo: true });
+    const antes = { admin: admin(), inventario: inv(), catalogo: useCatalogoStore.getState() };
+    assert.throws(() => useDatosMuestraStore.getState().cargar(), /proveedor/);
+    assert.deepEqual(admin(), antes.admin);
+    assert.deepEqual(inv(), antes.inventario);
+    assert.deepEqual(useCatalogoStore.getState(), antes.catalogo);
+    assert.equal(useDatosMuestraStore.getState().fechaCarga, null);
+});
+
+test('identificadores existentes y perfiles sin permiso no pueden sobrescribirse al cargar muestras', () => {
+    inv().guardarInsumo({ id: 'muestra-carne', nombre: 'Insumo propio', categoria: 'Otros', unidadBase: 'G', presentacionCompra: 'Bolsa', contenidoCompra: 1, unidadCompra: 'KG', costoReferencia: 100, rendimientoPorcentaje: 100, minimo: 0, activo: true });
+    assert.throws(() => useDatosMuestraStore.getState().cargar(), /identificadores/);
+    assert.equal(inv().insumos[0].nombre, 'Insumo propio');
+    admin().guardarUsuario({ id: 'mesero-prueba', nombre: 'Mesero', correo: '', rolId: 'mesero', activo: true });
+    admin().seleccionarUsuario('mesero-prueba');
+    assert.throws(() => useDatosMuestraStore.getState().cargar(), /permiso/);
+    assert.equal(inv().compras.length, 0);
 });

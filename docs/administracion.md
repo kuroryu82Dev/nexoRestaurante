@@ -5,6 +5,25 @@ backend. Los datos corresponden a la sucursal actual de este navegador. Cambiar
 su nombre no crea otra base ni separa existencias. La operación compartida y la
 separación real por sucursales se implementarán en el backend.
 
+## Datos de muestra
+
+En la pantalla principal de Administración, **Cargar datos de muestra** agrega
+5 usuarios (incluido uno inactivo), 11 insumos, 3 proveedores, 3 compras,
+4 productos de menú y 6 recetas. Incluye salsa como preparación intermedia,
+hamburguesa con empaque, papas, vino por copa/botella y extra de queso.
+
+También registra producciones, una elaboración perdida, mermas y ajustes de
+conteo para explorar todas las pestañas del inventario. El vino tiene botellas
+de 750 ml y copas de 150 ml; el conteo de muestra deja 7,500 ml. Hay existencias
+bajas de lechuga y servilletas para revisar las alertas.
+
+La carga es opcional y requiere un perfil con permisos administrativos completos.
+Los ejemplos llevan “muestra” en sus nombres y se vinculan a productos de muestra,
+no al menú previo. No cambia configuración ni registros existentes. Solo se carga
+una vez por navegador: volver a entrar o recargar no duplica información ni
+reemplaza ejemplos que hayas editado. Si hay un conflicto de datos, se cancela
+la carga y se conservan los registros anteriores.
+
 ## Usuarios y roles
 
 En Administración → Usuarios y roles se pueden crear/editar usuarios y roles,
