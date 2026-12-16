@@ -215,6 +215,68 @@ test('cocina envía solo nuevos productos, conserva estación y evita envíos du
     assert.equal(ordenes().obtenerOrdenActiva().comensales[0].productos[1].observaciones, 'Sin hielo');
 });
 
+const { obtenerEstadoCaptura } = require('../src/modules/ordenes/utils/estadoCaptura.ts');
+
+test('entregar y reabrir la mesa permite agregar otra ronda y pedir la cuenta al terminar', async () => {
+    const orden = preparar();
+    const productoId = orden.comensales[0].productos[0].id;
+    ordenes().enviarACocina(orden.id);
+    for (const estado of ['PREPARANDO', 'LISTO', 'ENTREGADO']) {
+        ordenes().avanzarProductoCocina(orden.id, productoId, estado);
+        assert.equal(obtenerEstadoCaptura(ordenes().obtenerOrdenActiva(), caja().cuentas).bloqueada, false);
+        assert.equal(mesaStore.getState().mesas[0].estado, 'OCUPADA');
+        assert.equal(caja().cuentas.length, 0);
+    }
+    await ordenStore.persist.rehydrate();
+    ordenes().limpiarOrdenActiva();
+    const reabierta = ordenes().activarOrdenPorMesa(orden.mesaId);
+    assert.equal(reabierta.id, orden.id);
+    assert.equal(obtenerEstadoCaptura(reabierta, caja().cuentas).motivo, 'EN_SERVICIO');
+    ordenes().agregarProducto({ comensalId: orden.comensales[0].id,
+        producto, cantidad: 1, modificadores: [], observaciones: 'Segunda ronda' });
+    assert.equal(ordenes().calcularTotalOrdenActiva(), 200);
+    assert.equal(ordenes().enviarACocina(orden.id), 1);
+    assert.equal(ordenes().obtenerOrdenActiva().comensales[0].productos[0].estado, 'ENTREGADO');
+    assert.equal(caja().generarCuentaCompleta(reabierta).subtotal, 200);
+    assert.equal(obtenerEstadoCaptura(ordenes().obtenerOrdenActiva(), caja().cuentas).motivo, 'CUENTA_SOLICITADA');
+});
+
+test('cuenta sin pagos se puede anular desde la mesa y regenerar con el nuevo consumo', () => {
+    const orden = preparar();
+    const anterior = caja().generarCuentaCompleta(orden);
+    assert.equal(obtenerEstadoCaptura(ordenes().obtenerOrdenActiva(), caja().cuentas).puedeRetomar, true);
+    caja().cancelarCuentasPendientesPorOrden(orden.id, 'El cliente solicita más productos');
+    assert.equal(obtenerEstadoCaptura(ordenes().obtenerOrdenActiva(), caja().cuentas).bloqueada, false);
+    assert.equal(mesaStore.getState().mesas[0].estado, 'OCUPADA');
+    ordenes().agregarProducto({ comensalId: orden.comensales[0].id, producto, cantidad: 1, modificadores: [], observaciones: '' });
+    const nueva = caja().generarCuentaCompleta(ordenes().obtenerOrdenActiva());
+    assert.equal(nueva.subtotal, 200);
+    assert.notEqual(nueva.id, anterior.id);
+    assert.throws(() => pagar(anterior));
+    pagar(nueva);
+    assert.equal(mesaStore.getState().mesas[0].estado, 'LIBRE');
+});
+
+test('cuentas de otras mesas no bloquean la captura y un pago parcial impide reabrir consumo', () => {
+    const primera = preparar([100, 50]);
+    const cuentas = caja().generarCuentasPorComensal(primera);
+    const segunda = preparar();
+    assert.equal(obtenerEstadoCaptura(segunda, caja().cuentas).bloqueada, false);
+    pagar(cuentas[0]);
+    const actual = ordenes().ordenes.find((o) => o.id === primera.id);
+    assert.deepEqual(obtenerEstadoCaptura(actual, caja().cuentas), { bloqueada: true, puedeRetomar: false, motivo: 'CON_PAGOS' });
+    assert.throws(() => caja().cancelarCuentasPendientesPorOrden(primera.id), /pagadas/);
+});
+
+test('pagos persistidos bloquean reapertura aunque el estado de cuenta esté desactualizado', () => {
+    const orden = preparar([100, 50]);
+    const cuentas = caja().generarCuentasPorComensal(orden);
+    pagar(cuentas[0]);
+    cajaStore.setState({ cuentas: caja().cuentas.map((c) => c.id === cuentas[0].id ? { ...c, estado: 'PENDIENTE' } : c) });
+    assert.equal(obtenerEstadoCaptura(ordenes().obtenerOrdenActiva(), caja().cuentas).puedeRetomar, false);
+    assert.throws(() => caja().cancelarCuentasPendientesPorOrden(orden.id), /pagadas/);
+});
+
 test('preparación valida transiciones y continúa aunque la cuenta esté pagada', () => {
     const orden = preparar();
     ordenes().enviarACocina(orden.id);

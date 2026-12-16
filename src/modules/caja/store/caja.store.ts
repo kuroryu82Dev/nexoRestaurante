@@ -126,7 +126,7 @@ export const useCajaStore = create<CajaStore>()(persist((set, get) => ({
         const cuentasPagadas = cuentas.filter((c) => c.estado === 'PAGADA').length;
         return { totalCuentas: cuentas.length, cuentasPagadas, cuentasPendientes: cuentas.length - cuentasPagadas };
     },
-    tieneCuentasPagadas: (ordenId) => get().cuentas.some((c) => c.ordenId === ordenId && c.estado === 'PAGADA'),
+    tieneCuentasPagadas: (ordenId) => get().cuentas.some((c) => c.ordenId === ordenId && (c.estado === 'PAGADA' || c.pagos.length > 0)),
     puedeCambiarTipoCuenta: (ordenId) => !get().tieneCuentasPagadas(ordenId),
     cancelarCuentasPendientesPorOrden: (ordenId, motivo = 'Regreso a captura') => {
         const orden = obtenerOrden(ordenId);

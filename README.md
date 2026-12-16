@@ -36,6 +36,10 @@ npm run build
    con motivo en su historial.
 3. En la orden, pulsar **Solicitar Cuenta** y elegir completa o por comensal.
    Caja muestra la orden solicitada; **Ver todas las órdenes** quita ese filtro.
+   Entregar productos desde Cocina mantiene la mesa en servicio y permite
+   agregar otra ronda. La captura se bloquea al solicitar la cuenta. Si el
+   cliente pide más antes de pagar, **Agregar más productos**, en la mesa,
+   anula la cuenta pendiente y permite seguir capturando sin ir a Caja.
 4. Cobrar. Para cuentas por comensal, la mesa se libera al liquidar la última.
    La preparación puede continuar después del pago, por ejemplo para llevar.
 5. Ver e imprimir el ticket. También se puede reimprimir en **Historial de pagos**.

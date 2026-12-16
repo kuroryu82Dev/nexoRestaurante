@@ -26,6 +26,7 @@ import { ResumenOrden } from '../components/ResumenOrden';
 import { useOrdenStore } from '../store/orden.store';
 import { useCajaStore } from '../../caja/store/caja.store';
 import { useMesaStore } from '../../mesas/store/mesa.store';
+import { obtenerEstadoCaptura } from '../utils/estadoCaptura';
 
 import type { Producto } from '../../catalogo/types/producto.types';
 import type { Modificador } from '../../catalogo/types/modificador.types';
@@ -74,8 +75,8 @@ export function OrdenPage() {
 
     const ordenActiva = obtenerOrdenActiva();
     const cuentas = useCajaStore((state) => state.cuentas);
-    const ordenBloqueada = ordenActiva?.estado === 'CUENTA' || ordenActiva?.estado === 'PAGADA'
-        || cuentas.some((c) => c.ordenId === ordenActiva?.id && c.estado !== 'CANCELADA' && c.estado !== 'REEMPLAZADA');
+    const estadoCaptura = obtenerEstadoCaptura(ordenActiva, cuentas);
+    const ordenBloqueada = estadoCaptura.bloqueada;
 
     const [categoriaSeleccionada, setCategoriaSeleccionada] =
         useState(categoriasActivas[0]?.id ?? '');
@@ -98,6 +99,17 @@ export function OrdenPage() {
     const [mensajeError, setMensajeError] = useState('');
     const [solicitandoCuenta, setSolicitandoCuenta] = useState(false);
     const [mensaje, setMensaje] = useState('');
+
+    const retomarCaptura = () => {
+        if (!ordenActiva || !estadoCaptura.puedeRetomar) return;
+        try {
+            useCajaStore.getState().cancelarCuentasPendientesPorOrden(ordenActiva.id, 'El cliente solicita más productos');
+            setMensajeError('');
+            setMensaje('La cuenta pendiente se anuló. Puedes agregar productos y solicitar una nueva cuenta al terminar.');
+        } catch (error) {
+            setMensajeError(error instanceof Error ? error.message : 'No se pudo retomar la captura.');
+        }
+    };
 
     const solicitarCuenta = (porComensal: boolean) => {
         if (!ordenActiva) return;
@@ -308,6 +320,7 @@ export function OrdenPage() {
                         <h1 className="text-2xl font-bold">{tituloOrden}</h1>
 
                         <p className="text-sm text-slate-500">{subtituloOrden}</p>
+                        {estadoCaptura.motivo === 'EN_SERVICIO' && <p className="mt-1 text-sm font-semibold text-green-700">En servicio · Puedes agregar más productos</p>}
 
                         <p className="mt-1 text-[11px] text-slate-400">
                             Orden activa: {ordenActivaId ?? 'Sin orden'}
@@ -333,10 +346,17 @@ export function OrdenPage() {
             )}
             {mensaje && <p role="status" className="mb-3 rounded-xl bg-green-50 p-3 text-green-800">{mensaje}</p>}
 
-            {ordenBloqueada && (
+            {ordenBloqueada && ordenActiva && (
                 <div className="mb-3 shrink-0 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
-                    La orden tiene cuentas generadas. Para modificar productos, vuelve a captura desde Caja antes de registrar pagos.
-                    <button type="button" onClick={() => navigate('/pagos')} className="ml-3 min-h-11 rounded-xl bg-amber-200 px-4 font-semibold">Ir a Caja</button>
+                    <p>{estadoCaptura.motivo === 'CUENTA_SOLICITADA'
+                        ? 'La cuenta ya fue solicitada. Si el cliente pide algo más, puedes anular la cuenta pendiente y seguir agregando productos desde aquí.'
+                        : estadoCaptura.motivo === 'CON_PAGOS'
+                            ? 'La orden ya tiene pagos registrados. No se puede modificar el consumo cobrado.'
+                            : 'Esta orden está cerrada.'}</p>
+                    <div className="mt-2 flex flex-wrap gap-3">
+                        {estadoCaptura.puedeRetomar && <button type="button" onClick={retomarCaptura} className="min-h-11 rounded-xl bg-blue-700 px-4 font-semibold text-white">Agregar más productos</button>}
+                        <button type="button" onClick={() => navigate(`/pagos?orden=${encodeURIComponent(ordenActiva.id)}`)} className="min-h-11 rounded-xl bg-amber-200 px-4 font-semibold">Ver cuenta en Caja</button>
+                    </div>
                 </div>
             )}
             <fieldset disabled={ordenBloqueada} className="flex min-h-0 min-w-0 flex-1 flex-col disabled:opacity-60">
