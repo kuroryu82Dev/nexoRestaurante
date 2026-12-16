@@ -60,6 +60,7 @@ export function OrdenPage() {
     } = useOrdenStore();
 
     const { actualizarTotalMesa } = useMesaStore();
+    const mesaActual = useMesaStore((store) => store.mesas.find((mesa) => mesa.id === mesaId));
 
     const state = location.state as {
         mesa?: {
@@ -295,14 +296,14 @@ export function OrdenPage() {
     const tituloOrden =
         ordenActiva?.tipo === 'PARA_LLEVAR'
             ? `${ordenActiva.folio} · ${ordenActiva.clienteNombre ?? 'Cliente'}`
-            : state?.mesa?.nombreVisual ?? mesaId;
+            : mesaActual?.nombreVisual ?? state?.mesa?.nombreVisual ?? mesaId;
 
     const subtituloOrden =
         ordenActiva?.tipo === 'PARA_LLEVAR'
             ? ordenActiva.clienteTelefono
                 ? `Tel: ${ordenActiva.clienteTelefono}`
                 : 'Orden para llevar'
-            : state?.mesa?.seccionNombre ?? 'Mesa';
+            : mesaActual?.seccionNombre ?? state?.mesa?.seccionNombre ?? 'Mesa';
 
     return (
         <div className="flex h-full max-h-screen flex-col overflow-hidden p-4">

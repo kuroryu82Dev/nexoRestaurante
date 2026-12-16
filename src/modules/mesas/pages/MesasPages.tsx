@@ -17,120 +17,21 @@
 |--------------------------------------------------------------------------
 */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { MesaCard } from '../components/MesaCard';
 import { AbrirMesaModal } from '../components/AbrirMesaModal';
 import { useMesaStore } from '../store/mesa.store';
+import { PlanoMesas } from '../components/PlanoMesas';
 
 import type { Mesa } from '../types/mesa.types';
-
-interface Seccion {
-    id: string;
-    nombre: string;
-    orden: number;
-    activa: boolean;
-}
-
-const seccionesMock: Seccion[] = [
-    { id: 'salon', nombre: 'Salón', orden: 1, activa: true },
-    { id: 'terraza-1', nombre: 'Terraza 1', orden: 2, activa: true },
-    { id: 'terraza-2', nombre: 'Terraza 2', orden: 3, activa: true },
-    { id: 'barra', nombre: 'Barra', orden: 4, activa: true },
-];
-
-const mesasMock: Mesa[] = [
-    {
-        id: 'salon-1',
-        seccionId: 'salon',
-        seccionNombre: 'Salón',
-        numero: 1,
-        nombreVisual: 'Mesa 01',
-        capacidad: 4,
-        estado: 'LIBRE',
-        comensales: 0,
-        total: 0,
-        posicion: { x: 40, y: 80 },
-        dimension: { width: 120, height: 90 },
-        forma: 'CUADRADA',
-    },
-    {
-        id: 'salon-2',
-        seccionId: 'salon',
-        seccionNombre: 'Salón',
-        numero: 2,
-        nombreVisual: 'Mesa 02',
-        capacidad: 4,
-        estado: 'LIBRE',
-        comensales: 0,
-        total: 0,
-        posicion: { x: 190, y: 80 },
-        dimension: { width: 120, height: 90 },
-        forma: 'CUADRADA',
-    },
-    {
-        id: 'terraza-1-1',
-        seccionId: 'terraza-1',
-        seccionNombre: 'Terraza 1',
-        numero: 1,
-        nombreVisual: 'Mesa 01',
-        capacidad: 4,
-        estado: 'LIBRE',
-        comensales: 0,
-        total: 0,
-        posicion: { x: 40, y: 80 },
-        dimension: { width: 120, height: 90 },
-        forma: 'REDONDA',
-    },
-    {
-        id: 'terraza-1-2',
-        seccionId: 'terraza-1',
-        seccionNombre: 'Terraza 1',
-        numero: 2,
-        nombreVisual: 'Mesa 02',
-        capacidad: 6,
-        estado: 'LIBRE',
-        comensales: 0,
-        total: 0,
-        posicion: { x: 190, y: 80 },
-        dimension: { width: 140, height: 90 },
-        forma: 'RECTANGULAR',
-    },
-    {
-        id: 'terraza-2-1',
-        seccionId: 'terraza-2',
-        seccionNombre: 'Terraza 2',
-        numero: 1,
-        nombreVisual: 'Mesa 01',
-        capacidad: 4,
-        estado: 'LIBRE',
-        comensales: 0,
-        total: 0,
-        posicion: { x: 40, y: 80 },
-        dimension: { width: 120, height: 90 },
-        forma: 'CUADRADA',
-    },
-    {
-        id: 'barra-1',
-        seccionId: 'barra',
-        seccionNombre: 'Barra',
-        numero: 1,
-        nombreVisual: 'Lugar 01',
-        capacidad: 1,
-        estado: 'LIBRE',
-        comensales: 0,
-        total: 0,
-        posicion: { x: 40, y: 80 },
-        dimension: { width: 100, height: 70 },
-        forma: 'RECTANGULAR',
-    },
-];
 
 export function MesasPage() {
     const navigate = useNavigate();
 
-    const { mesas, setMesas, abrirMesa } = useMesaStore();
+    const { mesas, secciones, abrirMesa } = useMesaStore();
+    const [vista, setVista] = useState<'LISTA' | 'PLANO'>('LISTA');
 
     const [seccionSeleccionada, setSeccionSeleccionada] =
         useState<string>('todas');
@@ -141,35 +42,30 @@ export function MesasPage() {
     const [modalAbierto, setModalAbierto] = useState(false);
     const [comensales, setComensales] = useState(1);
 
-    useEffect(() => {
-        if (mesas.length === 0) {
-            setMesas(mesasMock);
-        }
-    }, [mesas.length, setMesas]);
-
     const seccionesActivas = useMemo(() => {
-        return seccionesMock
+        return secciones
             .filter((seccion) => seccion.activa)
             .sort((a, b) => a.orden - b.orden);
-    }, []);
+    }, [secciones]);
+    const seccionActual = seccionSeleccionada === 'todas' || seccionesActivas.some((s) => s.id === seccionSeleccionada) ? seccionSeleccionada : 'todas';
 
     const mesasFiltradas = useMemo(() => {
-        if (seccionSeleccionada === 'todas') {
+        if (seccionActual === 'todas') {
             return mesas;
         }
 
-        return mesas.filter((mesa) => mesa.seccionId === seccionSeleccionada);
-    }, [seccionSeleccionada, mesas]);
+        return mesas.filter((mesa) => mesa.seccionId === seccionActual);
+    }, [seccionActual, mesas]);
 
     const seccionesParaMostrar = useMemo(() => {
-        if (seccionSeleccionada === 'todas') {
+        if (seccionActual === 'todas') {
             return seccionesActivas;
         }
 
         return seccionesActivas.filter(
-            (seccion) => seccion.id === seccionSeleccionada
+            (seccion) => seccion.id === seccionActual
         );
-    }, [seccionSeleccionada, seccionesActivas]);
+    }, [seccionActual, seccionesActivas]);
 
     const seleccionarMesa = (mesa: Mesa) => {
         setMesaSeleccionada(mesa);
@@ -222,17 +118,13 @@ export function MesasPage() {
                 <div>
                     <h1 className="text-3xl font-bold text-slate-900">Mesas</h1>
                     <p className="text-slate-500">
-                        Selecciona una sección y administra las mesas del restaurante.
+                        Selecciona un área y administra las mesas del restaurante.
                     </p>
                 </div>
 
                 <div className="flex flex-wrap gap-3">
-                    <button
-                        type="button"
-                        className="rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white shadow hover:bg-blue-700"
-                    >
-                        Unir / Dividir mesas
-                    </button>
+                    {(['LISTA', 'PLANO'] as const).map((opcion) => <button key={opcion} type="button" aria-pressed={vista === opcion} onClick={() => setVista(opcion)} className={`min-h-11 rounded-xl px-5 py-3 font-semibold ${vista === opcion ? 'bg-blue-700 text-white' : 'bg-white text-slate-700'}`}>{opcion === 'LISTA' ? 'Lista' : 'Plano'}</button>)}
+                    <button type="button" onClick={() => navigate('/ajustes')} className="min-h-11 rounded-xl bg-slate-900 px-5 py-3 font-semibold text-white">Configurar áreas y mesas</button>
                 </div>
             </div>
 
@@ -240,12 +132,12 @@ export function MesasPage() {
                 <button
                     type="button"
                     onClick={() => setSeccionSeleccionada('todas')}
-                    className={`rounded-full px-5 py-2 text-sm font-semibold transition ${seccionSeleccionada === 'todas'
+                    className={`rounded-full px-5 py-2 text-sm font-semibold transition ${seccionActual === 'todas'
                         ? 'bg-blue-600 text-white shadow'
                         : 'bg-white text-slate-600 hover:bg-slate-100'
                         }`}
                 >
-                    Todas
+                        Todas las áreas
                 </button>
 
                 {seccionesActivas.map((seccion) => (
@@ -253,7 +145,7 @@ export function MesasPage() {
                         type="button"
                         key={seccion.id}
                         onClick={() => setSeccionSeleccionada(seccion.id)}
-                        className={`rounded-full px-5 py-2 text-sm font-semibold transition ${seccionSeleccionada === seccion.id
+                        className={`rounded-full px-5 py-2 text-sm font-semibold transition ${seccionActual === seccion.id
                             ? 'bg-blue-600 text-white shadow'
                             : 'bg-white text-slate-600 hover:bg-slate-100'
                             }`}
@@ -276,10 +168,6 @@ export function MesasPage() {
                         .filter((mesa) => mesa.seccionId === seccion.id)
                         .sort((a, b) => a.numero - b.numero);
 
-                    if (mesasDeSeccion.length === 0) {
-                        return null;
-                    }
-
                     return (
                         <div key={seccion.id}>
                             <div className="mb-3 flex items-center gap-3">
@@ -292,7 +180,7 @@ export function MesasPage() {
                                 </span>
                             </div>
 
-                            <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+                            {mesasDeSeccion.length === 0 ? <p className="rounded-2xl bg-white p-5 text-slate-500">Esta área no tiene mesas. Agrégalas en Ajustes.</p> : vista === 'PLANO' ? <PlanoMesas mesas={mesasDeSeccion} onSeleccionar={seleccionarMesa} /> : <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                                 {mesasDeSeccion.map((mesa) => (
                                     <MesaCard
                                         key={mesa.id}
@@ -300,11 +188,13 @@ export function MesasPage() {
                                         onClick={seleccionarMesa}
                                     />
                                 ))}
-                            </div>
+                            </div>}
                         </div>
                     );
                 })}
             </div>
+
+            {seccionesActivas.length === 0 && <p className="rounded-2xl bg-white p-6 text-slate-500">No hay áreas activas. Crea o activa una en Ajustes para comenzar.</p>}
 
             <AbrirMesaModal
                 open={modalAbierto}

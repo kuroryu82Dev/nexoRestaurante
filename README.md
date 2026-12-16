@@ -25,6 +25,34 @@ npm run build
 - Ticket de pago con vista previa e impresión desde el cobro o su historial.
 - Cortes con efectivo neto, tarjeta, propinas, efectivo contado y diferencia.
 - Catálogo editable de productos, categorías y modificadores.
+- Ajustes de áreas: crear, renombrar, ordenar, desactivar y reactivar.
+- Editor de plano con mesas que se pueden arrastrar, posición por teclado,
+  configuración de forma/tamaño/capacidad y vista operativa desde Mesas.
+
+## Configurar áreas y plano
+
+En **Ajustes → Áreas**, crea o edita las áreas del restaurante. Las flechas
+cambian el orden en que aparecen durante el servicio. Desactivar un área
+conserva sus mesas y distribución, y la oculta de Mesas. No se permite si
+hay mesas ocupadas, reservadas o con órdenes abiertas.
+
+En **Ajustes → Plano de mesas**, selecciona un área activa y pulsa **Agregar
+mesa**. Configura número, nombre, capacidad, forma, tamaño y posición y guarda.
+Puedes arrastrar las mesas libres para acomodarlas; también moverlas con las
+flechas del teclado (Shift para un paso mayor) o escribir X/Y en el formulario.
+Las mesas deben quedar dentro del plano sin superponerse. La cuadrícula es
+una referencia de distribución; no representa medidas físicas del local.
+
+Los movimientos se guardan al soltar; los cambios del formulario se aplican
+con **Guardar mesa**. Solo las mesas libres y sin órdenes abiertas se pueden
+reconfigurar o eliminar. El número es único dentro de cada área.
+
+En **Mesas**, alterna entre **Lista** y **Plano**. Al seleccionar una mesa del
+plano se abre el mismo flujo de servicio y cobro. La actualización conserva las
+mesas y saldos ya guardados; vaciar un plano no recrea las mesas de ejemplo.
+
+Las áreas y el plano se guardan en este navegador. La configuración por
+sucursal y la sincronización entre terminales dependen del backend pendiente.
 
 ## Recorrido de verificación manual
 

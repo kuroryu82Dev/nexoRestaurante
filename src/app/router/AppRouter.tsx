@@ -24,6 +24,7 @@ import { CajaPage } from '../../modules/caja/pages/CajaPage';
 import { CocinaPage } from '../../modules/cocina/pages/CocinaPage';
 import { MenuPage } from '../../modules/catalogo/pages/MenuPage';
 import { ReportesPage } from '../../modules/reportes/pages/ReportesPage';
+import { AjustesPage } from '../../modules/ajustes/pages/AjustesPage';
 
 export function AppRouter() {
     return (
@@ -37,6 +38,7 @@ export function AppRouter() {
                 <Route path="/cocina" element={<CocinaPage />} />
                 <Route path="/menu" element={<MenuPage />} />
                 <Route path="/reportes" element={<ReportesPage />} />
+                <Route path="/ajustes" element={<AjustesPage />} />
                 <Route path="*" element={<Navigate to="/mesas" replace />} />
             </Route>
         </Routes>
