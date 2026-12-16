@@ -47,7 +47,8 @@ Los movimientos se guardan al soltar; los cambios del formulario se aplican
 con **Guardar mesa**. Solo las mesas libres y sin órdenes abiertas se pueden
 reconfigurar o eliminar. El número es único dentro de cada área.
 
-En **Mesas**, alterna entre **Lista** y **Plano**. Al seleccionar una mesa del
+En **Mesas**, el plano guardado se muestra por defecto; **Lista** queda como
+vista alternativa. Al seleccionar una mesa del
 plano se abre el mismo flujo de servicio y cobro. La actualización conserva las
 mesas y saldos ya guardados; vaciar un plano no recrea las mesas de ejemplo.
 
