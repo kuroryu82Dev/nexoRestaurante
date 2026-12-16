@@ -11,6 +11,12 @@ una API, autenticación real ni sincronización entre dispositivos. La migració
 SQL es la base inicial para implementar ese servicio; no se aplica desde React
 ni desde Vercel y no se ha probado contra una instancia PostgreSQL en esta sesión.
 
+La administración de usuarios/roles, insumos, proveedores, compras, recetas,
+costos, mermas y conteos ya tiene flujos locales descritos en
+[administracion.md](administracion.md). El esquema SQL inicial es anterior a
+estos flujos: debe ampliarse antes de conectar el backend. La selección de
+perfiles local no representa autenticación ni una barrera de seguridad.
+
 ## Arquitectura prevista
 
 React → API del POS → casos de uso → repositorios → PostgreSQL.

@@ -3,6 +3,7 @@ import { useCatalogoStore } from '../store/catalogo.store';
 import type { Producto, EstacionDestino } from '../types/producto.types';
 import type { Categoria } from '../types/categoria.types';
 import type { Modificador, TipoModificador } from '../types/modificador.types';
+import { CostoProducto } from '../../inventario/components/CostoProducto';
 
 const campo = 'mt-1 block min-h-11 w-full rounded-xl border border-slate-300 bg-white p-3';
 const boton = 'min-h-11 rounded-xl bg-blue-700 px-4 py-2 font-semibold text-white';
@@ -30,6 +31,7 @@ export function MenuPage() {
             <button type="button" className={boton} onClick={() => { cerrar(); setProducto({ id: crypto.randomUUID(), nombre: '', precio: 0, categoriaId: categorias[0]?.id ?? '', tipo: 'NORMAL', estacionDestino: 'COCINA', modificadoresIds: [], disponible: true, activo: true, controlaInventario: false, requiereComanda: true, tiempoPreparacionMinutos: 0 }); }}>Nuevo producto</button>
             {producto && <form className="grid max-w-3xl gap-4 rounded-2xl bg-white p-5 md:grid-cols-2" onSubmit={(e) => guardar(e, () => guardarProducto(producto))}>
                 <h2 className="text-xl font-bold md:col-span-2">Editar producto</h2>
+                <div className="md:col-span-2"><CostoProducto productoId={producto.id} /></div>
                 <label>Nombre<input autoFocus required maxLength={100} className={campo} value={producto.nombre} onChange={(e) => setProducto({ ...producto, nombre: e.target.value })} /></label>
                 <label>Precio<input required type="number" min="0" max="99999999.99" step="0.01" className={campo} value={producto.precio} onChange={(e) => setProducto({ ...producto, precio: e.target.value === '' ? NaN : Number(e.target.value) })} /></label>
                 <label>Categoría<select required className={campo} value={producto.categoriaId} onChange={(e) => setProducto({ ...producto, categoriaId: e.target.value })}>{categorias.map((c) => <option key={c.id} value={c.id}>{c.nombre}{!c.activa ? ' (inactiva)' : ''}</option>)}</select></label>

@@ -6,6 +6,7 @@ import { modificadoresMock } from '../data/modificadores.mock';
 import type { Producto } from '../types/producto.types';
 import type { Categoria } from '../types/categoria.types';
 import type { Modificador } from '../types/modificador.types';
+import { exigirPermiso } from '../../administracion/store/admin.store';
 
 interface CatalogoStore {
     productos: Producto[];
@@ -31,6 +32,7 @@ export const useCatalogoStore = create<CatalogoStore>()(persist((set, get) => ({
     categorias: categoriasMock,
     modificadores: modificadoresMock,
     guardarProducto: (producto) => {
+        exigirPermiso('MENU');
         validarNombre(producto.nombre); validarPrecio(producto.precio);
         if (!get().categorias.some((c) => c.id === producto.categoriaId)) throw new Error('Selecciona una categoría existente.');
         if (producto.modificadoresIds.some((id) => !get().modificadores.some((m) => m.id === id))) throw new Error('Selecciona modificadores existentes.');
@@ -40,11 +42,13 @@ export const useCatalogoStore = create<CatalogoStore>()(persist((set, get) => ({
         set((s) => ({ productos: guardar(s.productos, { ...producto, nombre: producto.nombre.trim() }) }));
     },
     guardarCategoria: (categoria) => {
+        exigirPermiso('MENU');
         validarNombre(categoria.nombre);
         if (!Number.isInteger(categoria.orden) || categoria.orden < 0) throw new Error('El orden debe ser un entero mayor o igual a cero.');
         set((s) => ({ categorias: guardar(s.categorias, { ...categoria, nombre: categoria.nombre.trim() }) }));
     },
     guardarModificador: (modificador) => {
+        exigirPermiso('MENU');
         validarNombre(modificador.nombre); validarPrecio(modificador.precio);
         if (!modificador.grupo.trim()) throw new Error('Indica el grupo del modificador.');
         if (!['CHECKBOX', 'RADIO', 'CANTIDAD'].includes(modificador.tipo)) throw new Error('Tipo de modificador inválido.');

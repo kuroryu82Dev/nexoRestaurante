@@ -24,6 +24,7 @@ import { MesaCard } from '../components/MesaCard';
 import { AbrirMesaModal } from '../components/AbrirMesaModal';
 import { useMesaStore } from '../store/mesa.store';
 import { PlanoMesas } from '../components/PlanoMesas';
+import { tienePermiso } from '../../administracion/store/admin.store';
 
 import type { Mesa } from '../types/mesa.types';
 
@@ -124,7 +125,7 @@ export function MesasPage() {
 
                 <div className="flex flex-wrap gap-3">
                     {(['PLANO', 'LISTA'] as const).map((opcion) => <button key={opcion} type="button" aria-pressed={vista === opcion} onClick={() => setVista(opcion)} className={`min-h-11 rounded-xl px-5 py-3 font-semibold ${vista === opcion ? 'bg-blue-700 text-white' : 'bg-white text-slate-700'}`}>{opcion === 'LISTA' ? 'Lista' : 'Plano'}</button>)}
-                    <button type="button" onClick={() => navigate('/ajustes')} className="min-h-11 rounded-xl bg-slate-900 px-5 py-3 font-semibold text-white">Configurar áreas y mesas</button>
+                    {tienePermiso('CONFIGURACION') && <button type="button" onClick={() => navigate('/ajustes')} className="min-h-11 rounded-xl bg-slate-900 px-5 py-3 font-semibold text-white">Configurar áreas y mesas</button>}
                 </div>
             </div>
 

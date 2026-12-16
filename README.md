@@ -25,6 +25,10 @@ npm run build
 - Ticket de pago con vista previa e impresión desde el cobro o su historial.
 - Cortes con efectivo neto, tarjeta, propinas, efectivo contado y diferencia.
 - Catálogo editable de productos, categorías y modificadores.
+- Administración de usuarios y roles con permisos locales configurables.
+- Insumos, proveedores, compras y costo promedio ponderado.
+- Recetas y preparaciones intermedias, carga JSON y precios sugeridos de venta.
+- Consumo de ingredientes desde Cocina o Caja, mermas y conteos con ajustes auditables.
 - Ajustes de áreas: crear, renombrar, ordenar, desactivar y reactivar.
 - Editor de plano con mesas que se pueden arrastrar, posición por teclado,
   configuración de forma/tamaño/capacidad y vista operativa desde Mesas.
@@ -86,9 +90,14 @@ ESC/POS ni se abre el cajón de dinero desde el navegador.
 ## Persistencia y siguiente etapa
 
 Esta versión guarda información en localStorage del navegador. No comparte
-datos entre dispositivos ni tiene autenticación o permisos reales. El usuario
-mostrado en la barra lateral es demostrativo. Las pruebas automatizadas validan
+datos entre dispositivos ni tiene autenticación segura. Los perfiles y permisos
+se pueden probar desde el selector local de la barra lateral; no representan
+un inicio de sesión y no se guardan contraseñas. Las pruebas automatizadas validan
 las reglas locales; no sustituyen pruebas con varias terminales o impresoras.
+
+El recorrido administrativo está documentado en
+[docs/administracion.md](docs/administracion.md), incluyendo compras, recetas,
+vinos por copa, mermas, conteos y límites del modo local.
 
 PostgreSQL será el primer backend, con una API propia y acceso a datos separado
 del dominio. Supabase puede utilizarse como proveedor de PostgreSQL e identidad;

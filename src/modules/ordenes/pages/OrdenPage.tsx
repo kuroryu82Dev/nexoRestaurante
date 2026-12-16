@@ -27,6 +27,7 @@ import { useOrdenStore } from '../store/orden.store';
 import { useCajaStore } from '../../caja/store/caja.store';
 import { useMesaStore } from '../../mesas/store/mesa.store';
 import { obtenerEstadoCaptura } from '../utils/estadoCaptura';
+import { tienePermiso } from '../../administracion/store/admin.store';
 
 import type { Producto } from '../../catalogo/types/producto.types';
 import type { Modificador } from '../../catalogo/types/modificador.types';
@@ -119,7 +120,8 @@ export function OrdenPage() {
             if (porComensal) caja.generarCuentasPorComensal(ordenActiva);
             else caja.generarCuentaCompleta(ordenActiva);
             setSolicitandoCuenta(false);
-            navigate(`/pagos?orden=${encodeURIComponent(ordenActiva.id)}`);
+            if (tienePermiso('CAJA')) navigate(`/pagos?orden=${encodeURIComponent(ordenActiva.id)}`);
+            else setMensaje('Cuenta solicitada. El personal de Caja puede continuar con el cobro.');
         } catch (error) {
             setMensajeError(error instanceof Error ? error.message : 'No se pudo solicitar la cuenta.');
             setSolicitandoCuenta(false);
@@ -356,7 +358,7 @@ export function OrdenPage() {
                             : 'Esta orden está cerrada.'}</p>
                     <div className="mt-2 flex flex-wrap gap-3">
                         {estadoCaptura.puedeRetomar && <button type="button" onClick={retomarCaptura} className="min-h-11 rounded-xl bg-blue-700 px-4 font-semibold text-white">Agregar más productos</button>}
-                        <button type="button" onClick={() => navigate(`/pagos?orden=${encodeURIComponent(ordenActiva.id)}`)} className="min-h-11 rounded-xl bg-amber-200 px-4 font-semibold">Ver cuenta en Caja</button>
+                        {tienePermiso('CAJA') && <button type="button" onClick={() => navigate(`/pagos?orden=${encodeURIComponent(ordenActiva.id)}`)} className="min-h-11 rounded-xl bg-amber-200 px-4 font-semibold">Ver cuenta en Caja</button>}
                     </div>
                 </div>
             )}

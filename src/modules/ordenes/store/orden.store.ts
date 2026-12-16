@@ -19,6 +19,9 @@
 
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { consumirProductosOrden } from '../../inventario/services/consumoOrden';
+import { useInventarioStore } from '../../inventario/store/inventario.store';
+import { obtenerResponsable } from '../../administracion/store/admin.store';
 
 import type {
     Comensal,
@@ -250,6 +253,7 @@ export const useOrdenStore = create<OrdenStore>()(
                 if (!orden || orden.estado === 'CANCELADA' || !producto?.enviadoACocina || siguientes[producto.estado] !== estado) {
                     throw new Error('El producto cambió de estado. Revisa la comanda.');
                 }
+                if (estado === 'PREPARANDO') consumirProductosOrden([producto], orden.folio);
                 set((state) => ({ ordenes: state.ordenes.map((o) => o.id !== ordenId ? o : { ...o,
                     comensales: o.comensales.map((c) => ({ ...c, productos: c.productos.map((p) => p.id === productoId
                         ? { ...p, estado, fechaEstadoCocina: new Date().toISOString() } : p) })),
@@ -408,7 +412,7 @@ export const useOrdenStore = create<OrdenStore>()(
                     estacionDestino: producto.estacionDestino ?? 'COCINA',
                     requiereComanda: producto.requiereComanda ?? true,
                     fechaCreacion: new Date().toISOString(),
-                    usuarioCreacion: 'SISTEMA',
+                    usuarioCreacion: obtenerResponsable().usuarioNombre,
                 };
 
                 set((state) => ({
@@ -468,7 +472,7 @@ export const useOrdenStore = create<OrdenStore>()(
                                         modificadores
                                     ),
                                     fechaModificacion: new Date().toISOString(),
-                                    usuarioModificacion: 'SISTEMA',
+                                    usuarioModificacion: obtenerResponsable().usuarioNombre,
                                 };
                             });
 
@@ -490,6 +494,9 @@ export const useOrdenStore = create<OrdenStore>()(
             cancelarProducto: ({ comensalId, productoOrdenId, motivo }) => {
                 const ordenActivaId = get().ordenActivaId;
                 if (!ordenActivaId || !['ABIERTA', 'ENVIADA_COCINA'].includes(get().obtenerOrdenActiva()?.estado ?? '')) return;
+                if (!motivo.trim()) throw new Error('El motivo de cancelación es obligatorio.');
+                const producto = get().obtenerOrdenActiva()?.comensales.find((c) => c.id === comensalId)?.productos.find((p) => p.id === productoOrdenId);
+                if (producto && producto.estado !== 'CANCELADO') useInventarioStore.getState().perderElaboracion(producto.id, motivo);
 
                 set((state) => ({
                     ordenes: state.ordenes.map((orden) => {
@@ -506,7 +513,7 @@ export const useOrdenStore = create<OrdenStore>()(
                                     estado: 'CANCELADO' as const,
                                     motivoCancelacion: motivo,
                                     fechaCancelacion: new Date().toISOString(),
-                                    usuarioCancelacion: 'SISTEMA',
+                                    usuarioCancelacion: obtenerResponsable().usuarioNombre,
                                 };
                             });
 
@@ -550,7 +557,7 @@ export const useOrdenStore = create<OrdenStore>()(
                                 fechaEnvioCocina: undefined,
                                 fechaEstadoCocina: undefined,
                                 fechaCreacion: new Date().toISOString(),
-                                usuarioCreacion: 'SISTEMA',
+                                usuarioCreacion: obtenerResponsable().usuarioNombre,
                                 fechaModificacion: undefined,
                                 usuarioModificacion: undefined,
                                 motivoCancelacion: undefined,

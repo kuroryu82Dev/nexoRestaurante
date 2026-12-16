@@ -4,6 +4,8 @@ import { useOrdenStore } from '../../ordenes/store/orden.store';
 import { useMesaStore } from '../../mesas/store/mesa.store';
 import type { Orden } from '../../ordenes/types/orden.types';
 import type { Cuenta, CrearCuentaParams, Pago, Propina, RegistrarPagoParams } from '../types/pago.types';
+import { consumirProductosOrden } from '../../inventario/services/consumoOrden';
+import { obtenerResponsable } from '../../administracion/store/admin.store';
 
 interface CajaStore {
     cuentas: Cuenta[];
@@ -111,8 +113,9 @@ export const useCajaStore = create<CajaStore>()(persist((set, get) => ({
             propina: propinaCalculada.importeCalculado, total, importeTarjeta: redondear(tarjeta),
             efectivoRecibido: redondear(efectivo), cambio: redondear(efectivo - efectivoNecesario),
             referencia: referencia?.trim() || undefined, fechaPago: new Date().toISOString(),
-            usuarioId: 'SISTEMA', usuarioNombre: 'SISTEMA',
+            ...obtenerResponsable(),
         };
+        consumirProductosOrden(orden.comensales.filter((c) => cuenta.comensalesIds.includes(c.id)).flatMap((c) => c.productos), orden.folio);
         set((state) => ({ cuentas: state.cuentas.map((c) => c.id === cuentaId
             ? { ...c, total, propina: propinaCalculada, pagos: [...c.pagos, pago], estado: 'PAGADA', fechaPago: pago.fechaPago } : c) }));
         const pendientes = get().cuentas.some((c) => c.ordenId === orden.id && activa(c) && c.estado !== 'PAGADA');

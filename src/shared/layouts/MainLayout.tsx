@@ -16,7 +16,9 @@
 */
 
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useAdminStore } from '../../modules/administracion/store/admin.store';
+import type { Permiso } from '../../modules/administracion/types/admin.types';
 import {
     BarChart3,
     CreditCard,
@@ -27,19 +29,26 @@ import {
     Settings,
     ShoppingBag,
     Utensils,
+    BriefcaseBusiness,
 } from 'lucide-react';
 
 const menu = [
-    { label: 'Mesas', path: '/mesas', icon: LayoutDashboard },
-    { label: 'Para llevar', path: '/para-llevar', icon: ShoppingBag },
-    { label: 'Cocina', path: '/cocina', icon: ChefHat },
-    { label: 'Menú', path: '/menu', icon: Utensils },
-    { label: 'Pagos', path: '/pagos', icon: CreditCard },
-    { label: 'Reportes', path: '/reportes', icon: BarChart3 },
-    { label: 'Ajustes', path: '/ajustes', icon: Settings },
+    { label: 'Mesas', path: '/mesas', icon: LayoutDashboard, permiso: 'MESAS' },
+    { label: 'Para llevar', path: '/para-llevar', icon: ShoppingBag, permiso: 'MESAS' },
+    { label: 'Cocina', path: '/cocina', icon: ChefHat, permiso: 'COCINA' },
+    { label: 'Menú', path: '/menu', icon: Utensils, permiso: 'MENU' },
+    { label: 'Pagos', path: '/pagos', icon: CreditCard, permiso: 'CAJA' },
+    { label: 'Reportes', path: '/reportes', icon: BarChart3, permiso: 'REPORTES' },
+    { label: 'Ajustes', path: '/ajustes', icon: Settings, permiso: 'CONFIGURACION' },
+    { label: 'Administración', path: '/administracion', icon: BriefcaseBusiness, permiso: null },
 ];
 
 export function MainLayout() {
+    const admin = useAdminStore();
+    const navigate = useNavigate();
+    const usuario = admin.usuarios.find((u) => u.id === admin.usuarioActivoId && u.activo);
+    const rol = admin.roles.find((r) => r.id === usuario?.rolId);
+    const permitidos = rol?.permisos ?? [];
     const [pantallaCompleta, setPantallaCompleta] = useState(
         () => Boolean(document.fullscreenElement)
     );
@@ -79,7 +88,7 @@ export function MainLayout() {
                 </div>
 
                 <nav aria-label="Menú principal" className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-3 xl:space-y-2 xl:p-4">
-                    {menu.map((item) => {
+                    {menu.filter((item) => item.permiso === null ? permitidos.some((p) => ['USUARIOS', 'CONFIGURACION', 'INVENTARIO', 'RECETAS', 'MENU'].includes(p)) : permitidos.includes(item.permiso as Permiso)).map((item) => {
                         const Icon = item.icon;
 
                         return (
@@ -117,9 +126,16 @@ export function MainLayout() {
                             {errorPantallaCompleta}
                         </p>
                     )}
-                    <p className="font-semibold">Roberto</p>
-
-                    <p className="text-sm text-slate-400">Mesero</p>
+                    <label className="block text-xs text-slate-400">Perfil local de prueba
+                        <select aria-label="Perfil local de prueba" value={admin.usuarioActivoId} className="mt-2 min-h-11 w-full rounded-xl bg-slate-800 p-2 text-sm text-white" onChange={(e) => {
+                            admin.seleccionarUsuario(e.target.value);
+                            const siguiente = admin.usuarios.find((u) => u.id === e.target.value);
+                            const permisos = admin.roles.find((r) => r.id === siguiente?.rolId)?.permisos ?? [];
+                            const inicio = menu.find((m) => m.permiso && permisos.includes(m.permiso as Permiso));
+                            navigate(inicio?.path ?? '/administracion');
+                        }}>{admin.usuarios.filter((u) => u.activo).map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}</select>
+                    </label>
+                    <p className="mt-2 text-sm text-slate-400">{rol?.nombre} · {admin.configuracion.sucursal}</p>
                 </div>
             </aside>
 

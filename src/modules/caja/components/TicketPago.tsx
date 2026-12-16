@@ -2,14 +2,19 @@ import { DocumentoImprimible } from '../../../shared/components/DocumentoImprimi
 import { useCajaStore } from '../store/caja.store';
 import { useOrdenStore } from '../../ordenes/store/orden.store';
 import type { Pago } from '../types/pago.types';
+import { useAdminStore } from '../../administracion/store/admin.store';
 
 export function TicketPago({ pago, onClose }: { pago: Pago; onClose: () => void }) {
+    const configuracion = useAdminStore((s) => s.configuracion);
     const cuenta = useCajaStore((s) => s.cuentas.find((c) => c.pagos.some((p) => p.id === pago.id)));
     const orden = useOrdenStore((s) => s.ordenes.find((o) => o.id === cuenta?.ordenId));
     const moneda = (n: number) => `$${n.toFixed(2)}`;
     return <DocumentoImprimible titulo="Ticket de pago" onClose={onClose}>
         <div className="space-y-3 font-mono text-sm [overflow-wrap:anywhere]">
-            <h1 className="text-center text-xl font-bold">NEXO RESTAURANT</h1>
+            <h1 className="text-center text-xl font-bold">{configuracion.nombre}</h1>
+            <p className="text-center">{configuracion.sucursal}</p>
+            {configuracion.direccion && <p className="text-center">{configuracion.direccion}</p>}
+            {configuracion.telefono && <p className="text-center">Tel. {configuracion.telefono}</p>}
             <p className="text-center">Comprobante de pago</p>
             <p>Orden: {orden?.folio ?? cuenta?.ordenId ?? '—'}</p>
             <p>Cuenta: {cuenta?.id}</p><p>Pago: {pago.id}</p>
