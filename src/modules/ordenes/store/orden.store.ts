@@ -28,6 +28,7 @@ import type {
     OrdenTipo,
     ProductoCatalogo,
     ProductoOrden,
+    ProductoOrdenEstado,
 } from '../types/orden.types';
 
 interface CrearOrdenParams {
@@ -99,6 +100,8 @@ interface OrdenStore {
 
     limpiarOrdenActiva: () => void;
     cambiarEstadoOrden: (ordenId: string, estado: OrdenEstado) => void;
+    enviarACocina: (ordenId: string) => number;
+    avanzarProductoCocina: (ordenId: string, productoId: string, estado: ProductoOrdenEstado) => void;
 }
 
 const crearId = () => {
@@ -224,6 +227,34 @@ export const useOrdenStore = create<OrdenStore>()(
         (set, get) => ({
             ordenes: [],
             ordenActivaId: null,
+            enviarACocina: (ordenId) => {
+                const orden = get().ordenes.find((o) => o.id === ordenId);
+                if (!orden || !['ABIERTA', 'ENVIADA_COCINA'].includes(orden.estado)) throw new Error('La orden no permite enviar productos.');
+                const pendientes = orden.comensales.flatMap((c) => c.productos).filter((p) => p.estado === 'ACTIVO' && !p.enviadoACocina && p.requiereComanda !== false);
+                if (!pendientes.length) throw new Error('No hay productos pendientes de enviar.');
+                const fecha = new Date().toISOString();
+                set((state) => ({ ordenes: state.ordenes.map((o) => o.id !== ordenId ? o : {
+                    ...o, estado: 'ENVIADA_COCINA', comensales: o.comensales.map((c) => ({ ...c,
+                        productos: c.productos.map((p) => p.estado === 'ACTIVO' && !p.enviadoACocina && p.requiereComanda !== false
+                            ? { ...p, enviadoACocina: true, estado: 'ENVIADO_COCINA', fechaEnvioCocina: fecha, fechaEstadoCocina: fecha } : p),
+                    })),
+                }) }));
+                return pendientes.length;
+            },
+            avanzarProductoCocina: (ordenId, productoId, estado) => {
+                const orden = get().ordenes.find((o) => o.id === ordenId);
+                const producto = orden?.comensales.flatMap((c) => c.productos).find((p) => p.id === productoId);
+                const siguientes: Partial<Record<ProductoOrdenEstado, ProductoOrdenEstado>> = {
+                    ENVIADO_COCINA: 'PREPARANDO', PREPARANDO: 'LISTO', LISTO: 'ENTREGADO',
+                };
+                if (!orden || orden.estado === 'CANCELADA' || !producto?.enviadoACocina || siguientes[producto.estado] !== estado) {
+                    throw new Error('El producto cambió de estado. Revisa la comanda.');
+                }
+                set((state) => ({ ordenes: state.ordenes.map((o) => o.id !== ordenId ? o : { ...o,
+                    comensales: o.comensales.map((c) => ({ ...c, productos: c.productos.map((p) => p.id === productoId
+                        ? { ...p, estado, fechaEstadoCocina: new Date().toISOString() } : p) })),
+                }) }));
+            },
             cambiarEstadoOrden: (ordenId, estado) => {
                 set((state) => ({
                     ordenes: state.ordenes.map((orden) => orden.id === ordenId
@@ -374,6 +405,8 @@ export const useOrdenStore = create<OrdenStore>()(
                     observaciones,
                     estado: 'ACTIVO',
                     enviadoACocina: false,
+                    estacionDestino: producto.estacionDestino ?? 'COCINA',
+                    requiereComanda: producto.requiereComanda ?? true,
                     fechaCreacion: new Date().toISOString(),
                     usuarioCreacion: 'SISTEMA',
                 };
@@ -422,7 +455,7 @@ export const useOrdenStore = create<OrdenStore>()(
                             if (comensal.id !== comensalId) return comensal;
 
                             const productos = comensal.productos.map((producto) => {
-                                if (producto.id !== productoOrdenId) return producto;
+                                if (producto.id !== productoOrdenId || producto.enviadoACocina || producto.estado === 'CANCELADO') return producto;
 
                                 return {
                                     ...producto,
@@ -514,6 +547,8 @@ export const useOrdenStore = create<OrdenStore>()(
                                 id: crearId(),
                                 estado: 'ACTIVO',
                                 enviadoACocina: false,
+                                fechaEnvioCocina: undefined,
+                                fechaEstadoCocina: undefined,
                                 fechaCreacion: new Date().toISOString(),
                                 usuarioCreacion: 'SISTEMA',
                                 fechaModificacion: undefined,

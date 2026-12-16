@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# SQL scripts stay local and must not be committed
+*.[sS][qQ][lL]
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

@@ -21,6 +21,8 @@ import type { Orden, ProductoOrden } from '../types/orden.types';
 interface Props {
     orden: Orden | null;
     total: number;
+    onSolicitarCuenta: () => void;
+    onEnviarCocina: () => void;
     onCancelarProducto: (params: {
         comensalId: string;
         productoOrdenId: string;
@@ -78,6 +80,8 @@ const formatearFecha = (fecha?: string) => {
 export function ResumenOrden({
     orden,
     total,
+    onSolicitarCuenta,
+    onEnviarCocina,
     onCancelarProducto,
     onEditarProducto,
     onDuplicarProducto,
@@ -261,13 +265,15 @@ export function ResumenOrden({
 
                                                         <button
                                                             type="button"
+                                                            disabled={producto.enviadoACocina}
+                                                            title={producto.enviadoACocina ? 'Para cambiar la preparación, cancela el producto y agrega uno nuevo.' : undefined}
                                                             onClick={() =>
                                                                 onEditarProducto({
                                                                     comensalId: comensal.id,
                                                                     productoOrden: producto,
                                                                 })
                                                             }
-                                                            className="rounded-lg bg-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-300"
+                                                            className="rounded-lg bg-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-300 disabled:opacity-40"
                                                         >
                                                             Editar
                                                         </button>
@@ -306,11 +312,11 @@ export function ResumenOrden({
                     </div>
 
                     <div className="flex gap-3">
-                        <button className="rounded-xl bg-orange-500 px-5 py-3 font-semibold text-white">
+                        <button type="button" onClick={onEnviarCocina} disabled={!orden?.comensales.some((c) => c.productos.some((p) => p.estado === 'ACTIVO' && !p.enviadoACocina && p.requiereComanda !== false))} className="min-h-11 rounded-xl bg-orange-500 px-5 py-3 font-semibold text-white disabled:opacity-50">
                             Enviar Cocina
                         </button>
 
-                        <button className="rounded-xl bg-green-600 px-5 py-3 font-semibold text-white">
+                        <button type="button" onClick={onSolicitarCuenta} disabled={!orden || total <= 0} className="min-h-11 rounded-xl bg-green-600 px-5 py-3 font-semibold text-white disabled:opacity-50">
                             Solicitar Cuenta
                         </button>
                     </div>

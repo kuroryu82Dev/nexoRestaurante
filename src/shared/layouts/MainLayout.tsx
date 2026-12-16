@@ -20,6 +20,7 @@ import { NavLink, Outlet } from 'react-router-dom';
 import {
     BarChart3,
     CreditCard,
+    ChefHat,
     LayoutDashboard,
     Maximize,
     Minimize,
@@ -31,6 +32,7 @@ import {
 const menu = [
     { label: 'Mesas', path: '/mesas', icon: LayoutDashboard },
     { label: 'Para llevar', path: '/para-llevar', icon: ShoppingBag },
+    { label: 'Cocina', path: '/cocina', icon: ChefHat },
     { label: 'Menú', path: '/menu', icon: Utensils },
     { label: 'Pagos', path: '/pagos', icon: CreditCard },
     { label: 'Reportes', path: '/reportes', icon: BarChart3 },

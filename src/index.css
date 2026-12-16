@@ -12,3 +12,11 @@ body {
   font-family: Inter, system-ui, sans-serif;
   background: #f4f7fb;
 }
+
+@media print {
+  html, body { height: auto; overflow: visible; background: white; }
+  body:has(#pos-documento) > :not(#pos-documento) { display: none !important; }
+  #pos-documento { position: static; overflow: visible; padding: 0; background: white; }
+  #pos-documento section { max-width: 80mm; padding: 3mm; border-radius: 0; }
+  .no-imprimir { display: none !important; }
+}

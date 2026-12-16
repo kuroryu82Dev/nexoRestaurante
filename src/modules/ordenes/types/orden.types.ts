@@ -15,7 +15,7 @@
 |--------------------------------------------------------------------------
 */
 
-import type { Producto } from '../../catalogo/types/producto.types';
+import type { EstacionDestino, Producto } from '../../catalogo/types/producto.types';
 
 export type OrdenTipo = 'COMER_AQUI' | 'PARA_LLEVAR' | 'DELIVERY';
 
@@ -54,6 +54,10 @@ export interface ProductoOrden {
 
     estado: ProductoOrdenEstado;
     enviadoACocina: boolean;
+    estacionDestino?: EstacionDestino;
+    requiereComanda?: boolean;
+    fechaEnvioCocina?: string;
+    fechaEstadoCocina?: string;
 
     fechaCreacion?: string;
     usuarioCreacion?: string;

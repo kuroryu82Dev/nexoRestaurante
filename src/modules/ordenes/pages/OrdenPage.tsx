@@ -15,9 +15,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
-import { categoriasMock } from '../../catalogo/data/categorias.mock';
-import { modificadoresMock } from '../../catalogo/data/modificadores.mock';
-import { productosMock } from '../../catalogo/data/productos.mock';
+import { useCatalogoStore } from '../../catalogo/store/catalogo.store';
 
 import { ComensalesPanel } from '../components/ComensalesPanel';
 import { CategoriasPanel } from '../components/CategoriasPanel';
@@ -38,6 +36,8 @@ import type {
 } from '../types/orden.types';
 
 export function OrdenPage() {
+    const { productos, categorias, modificadores } = useCatalogoStore();
+    const categoriasActivas = categorias.filter((c) => c.activa).sort((a, b) => a.orden - b.orden);
     const { mesaId } = useParams();
     const location = useLocation();
     const navigate = useNavigate();
@@ -78,7 +78,8 @@ export function OrdenPage() {
         || cuentas.some((c) => c.ordenId === ordenActiva?.id && c.estado !== 'CANCELADA' && c.estado !== 'REEMPLAZADA');
 
     const [categoriaSeleccionada, setCategoriaSeleccionada] =
-        useState(categoriasMock[0]?.id ?? '');
+        useState(categoriasActivas[0]?.id ?? '');
+    const categoriaActual = categoriasActivas.some((c) => c.id === categoriaSeleccionada) ? categoriaSeleccionada : categoriasActivas[0]?.id ?? '';
 
     const [productoSeleccionado, setProductoSeleccionado] =
         useState<Producto | null>(null);
@@ -95,6 +96,22 @@ export function OrdenPage() {
         useState<string | null>(null);
 
     const [mensajeError, setMensajeError] = useState('');
+    const [solicitandoCuenta, setSolicitandoCuenta] = useState(false);
+    const [mensaje, setMensaje] = useState('');
+
+    const solicitarCuenta = (porComensal: boolean) => {
+        if (!ordenActiva) return;
+        try {
+            const caja = useCajaStore.getState();
+            if (porComensal) caja.generarCuentasPorComensal(ordenActiva);
+            else caja.generarCuentaCompleta(ordenActiva);
+            setSolicitandoCuenta(false);
+            navigate(`/pagos?orden=${encodeURIComponent(ordenActiva.id)}`);
+        } catch (error) {
+            setMensajeError(error instanceof Error ? error.message : 'No se pudo solicitar la cuenta.');
+            setSolicitandoCuenta(false);
+        }
+    };
 
     const volver = () => {
         if (ordenActiva?.tipo === 'PARA_LLEVAR') {
@@ -159,21 +176,21 @@ export function OrdenPage() {
     ]);
 
     const productosFiltrados = useMemo(() => {
-        return productosMock.filter(
+        return productos.filter(
             (producto) =>
-                producto.categoriaId === categoriaSeleccionada &&
+                producto.categoriaId === categoriaActual &&
                 producto.disponible &&
                 producto.activo
         );
-    }, [categoriaSeleccionada]);
+    }, [categoriaActual, productos]);
 
     const modificadoresProducto = useMemo<Modificador[]>(() => {
         if (!productoSeleccionado) return [];
 
-        return modificadoresMock.filter((modificador) =>
-            productoSeleccionado.modificadoresIds.includes(modificador.id)
+        return modificadores.filter((modificador) =>
+            modificador.activo && productoSeleccionado.modificadoresIds.includes(modificador.id)
         );
-    }, [productoSeleccionado]);
+    }, [productoSeleccionado, modificadores]);
 
     const limpiarMensajeError = () => {
         if (mensajeError) setMensajeError('');
@@ -203,7 +220,11 @@ export function OrdenPage() {
     }) => {
         limpiarMensajeError();
 
-        const productoCatalogo = productosMock.find(
+        if (params.productoOrden.enviadoACocina) {
+            setMensajeError('Cancela el producto enviado y agrega uno nuevo para cambiar la preparación.');
+            return;
+        }
+        const productoCatalogo = productos.find(
             (producto) => producto.id === params.productoOrden.productoId
         );
 
@@ -213,7 +234,7 @@ export function OrdenPage() {
         }
 
         setModoProductoModal('EDITAR');
-        setProductoSeleccionado(productoCatalogo);
+        setProductoSeleccionado({ ...productoCatalogo, precio: params.productoOrden.precioBase });
         setProductoOrdenEditando(params.productoOrden);
         setComensalEditandoId(params.comensalId);
         setModalProductoAbierto(true);
@@ -310,6 +331,7 @@ export function OrdenPage() {
                     {mensajeError}
                 </div>
             )}
+            {mensaje && <p role="status" className="mb-3 rounded-xl bg-green-50 p-3 text-green-800">{mensaje}</p>}
 
             {ordenBloqueada && (
                 <div className="mb-3 shrink-0 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
@@ -332,8 +354,8 @@ export function OrdenPage() {
 
                     <div className="col-span-3 min-h-0 overflow-y-auto rounded-2xl">
                         <CategoriasPanel
-                            categorias={categoriasMock}
-                            seleccionada={categoriaSeleccionada}
+                            categorias={categoriasActivas}
+                            seleccionada={categoriaActual}
                             onSeleccionar={setCategoriaSeleccionada}
                         />
                     </div>
@@ -350,6 +372,17 @@ export function OrdenPage() {
                     <ResumenOrden
                         orden={ordenActiva}
                         total={totalOrden}
+                        onSolicitarCuenta={() => { setMensajeError(''); setSolicitandoCuenta(true); }}
+                        onEnviarCocina={() => {
+                            try {
+                                if (!ordenActiva) return;
+                                const cantidad = useOrdenStore.getState().enviarACocina(ordenActiva.id);
+                                setMensajeError('');
+                                setMensaje(`${cantidad} productos enviados a cocina.`);
+                            } catch (error) {
+                                setMensajeError(error instanceof Error ? error.message : 'No se pudo enviar a cocina.');
+                            }
+                        }}
                         onCancelarProducto={cancelarProducto}
                         onEditarProducto={editarProductoOrden}
                         onDuplicarProducto={duplicarProducto}
@@ -357,6 +390,18 @@ export function OrdenPage() {
                 </div>
 
             </fieldset>
+
+            {solicitandoCuenta && !ordenBloqueada && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                <section role="dialog" aria-modal="true" aria-labelledby="titulo-cuenta" className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6" onKeyDown={(event) => { if (event.key === 'Escape') setSolicitandoCuenta(false); }}>
+                    <h2 id="titulo-cuenta" className="text-xl font-bold">Solicitar cuenta</h2>
+                    <p>Elige cómo cobrar {ordenActiva?.folio}. La captura se bloqueará hasta regresar desde Caja.</p>
+                    <div className="flex flex-col gap-3">
+                        <button autoFocus type="button" onClick={() => solicitarCuenta(false)} className="min-h-11 rounded-xl bg-green-700 p-3 font-semibold text-white">Cuenta completa</button>
+                        <button type="button" onClick={() => solicitarCuenta(true)} className="min-h-11 rounded-xl bg-blue-700 p-3 font-semibold text-white">Por comensal</button>
+                        <button type="button" onClick={() => setSolicitandoCuenta(false)} className="min-h-11 rounded-xl bg-slate-100 p-3">Cancelar</button>
+                    </div>
+                </section>
+            </div>}
 
             {modalProductoAbierto && !ordenBloqueada && (
                 <ProductoModal

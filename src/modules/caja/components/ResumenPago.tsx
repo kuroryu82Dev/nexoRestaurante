@@ -2,7 +2,7 @@
 
 const moneda = (valor: number) => new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(valor);
 
-export function ResumenPago({ pago }: { pago: Pago }) {
+export function ResumenPago({ pago, onVerTicket }: { pago: Pago; onVerTicket?: () => void }) {
     return (
         <div className="space-y-2 rounded-2xl bg-green-50 p-4 text-sm text-slate-800">
             <p className="font-bold text-green-800">Pago registrado</p>
@@ -18,6 +18,7 @@ export function ResumenPago({ pago }: { pago: Pago }) {
                 <p className="font-bold">Cambio: {moneda(pago.cambio ?? 0)}</p>
             </>}
             {pago.referencia && <p>Referencia: {pago.referencia}</p>}
+            {onVerTicket && <button type="button" onClick={onVerTicket} className="min-h-11 rounded-xl bg-green-800 px-4 py-2 font-semibold text-white">Ver / imprimir ticket</button>}
         </div>
     );
 }

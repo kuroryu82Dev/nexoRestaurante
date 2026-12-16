@@ -21,6 +21,9 @@ import { MesasPage } from '../../modules/mesas/pages/MesasPages';
 import { OrdenPage } from '../../modules/ordenes/pages/OrdenPage';
 import { ParaLlevarPage } from '../../modules/para-llevar/pages/ParaLlevarPage';
 import { CajaPage } from '../../modules/caja/pages/CajaPage';
+import { CocinaPage } from '../../modules/cocina/pages/CocinaPage';
+import { MenuPage } from '../../modules/catalogo/pages/MenuPage';
+import { ReportesPage } from '../../modules/reportes/pages/ReportesPage';
 
 export function AppRouter() {
     return (
@@ -31,6 +34,9 @@ export function AppRouter() {
                 <Route path="/ordenes/nueva" element={<OrdenPage />} />
                 <Route path="/ordenes/:mesaId" element={<OrdenPage />} />
                 <Route path="/pagos" element={<CajaPage />} />
+                <Route path="/cocina" element={<CocinaPage />} />
+                <Route path="/menu" element={<MenuPage />} />
+                <Route path="/reportes" element={<ReportesPage />} />
                 <Route path="*" element={<Navigate to="/mesas" replace />} />
             </Route>
         </Routes>

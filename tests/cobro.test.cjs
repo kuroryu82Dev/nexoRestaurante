@@ -197,3 +197,111 @@ test('referencia conserva ceros, inserta en el cursor y permite reemplazar o bor
     assert.deepEqual(editarReferencia('AB12', 'BORRAR', 0, 0), { valor: 'AB12', cursor: 0 });
     assert.deepEqual(editarReferencia('0'.repeat(100), '1'), { valor: '0'.repeat(100), cursor: 100 });
 });
+
+test('cocina envía solo nuevos productos, conserva estación y evita envíos duplicados', async () => {
+    const orden = preparar();
+    assert.equal(ordenes().enviarACocina(orden.id), 1);
+    assert.throws(() => ordenes().enviarACocina(orden.id), /pendientes/);
+    const enviado = ordenes().obtenerOrdenActiva().comensales[0].productos[0];
+    assert.equal(enviado.estado, 'ENVIADO_COCINA');
+    assert.equal(enviado.estacionDestino, 'COCINA');
+    assert.ok(enviado.fechaEnvioCocina);
+    ordenes().agregarProducto({ comensalId: orden.comensales[0].id,
+        producto: { ...producto, estacionDestino: 'BARRA' }, cantidad: 2, modificadores: [], observaciones: 'Sin hielo' });
+    assert.equal(ordenes().enviarACocina(orden.id), 1);
+    assert.equal(ordenes().obtenerOrdenActiva().comensales[0].productos[0].fechaEnvioCocina, enviado.fechaEnvioCocina);
+    assert.equal(ordenes().obtenerOrdenActiva().comensales[0].productos[1].estacionDestino, 'BARRA');
+    await ordenStore.persist.rehydrate();
+    assert.equal(ordenes().obtenerOrdenActiva().comensales[0].productos[1].observaciones, 'Sin hielo');
+});
+
+test('preparación valida transiciones y continúa aunque la cuenta esté pagada', () => {
+    const orden = preparar();
+    ordenes().enviarACocina(orden.id);
+    const id = orden.comensales[0].productos[0].id;
+    assert.throws(() => ordenes().avanzarProductoCocina(orden.id, id, 'LISTO'));
+    ordenes().avanzarProductoCocina(orden.id, id, 'PREPARANDO');
+    assert.throws(() => ordenes().avanzarProductoCocina(orden.id, id, 'PREPARANDO'));
+    pagar(caja().generarCuentaCompleta(orden));
+    ordenes().avanzarProductoCocina(orden.id, id, 'LISTO');
+    ordenes().avanzarProductoCocina(orden.id, id, 'ENTREGADO');
+    assert.equal(ordenes().ordenes[0].estado, 'PAGADA');
+    assert.equal(ordenes().ordenes[0].comensales[0].productos[0].estado, 'ENTREGADO');
+});
+
+test('productos sin comanda no se envían a cocina y conservan su consumo', () => {
+    const orden = preparar();
+    ordenes().agregarProducto({ comensalId: orden.comensales[0].id,
+        producto: { ...producto, requiereComanda: false }, cantidad: 1, modificadores: [], observaciones: '' });
+    assert.equal(ordenes().enviarACocina(orden.id), 1);
+    assert.throws(() => ordenes().enviarACocina(orden.id), /pendientes/);
+    assert.equal(ordenes().calcularTotalOrdenActiva(), 200);
+    assert.equal(ordenes().obtenerOrdenActiva().comensales[0].productos[1].enviadoACocina, false);
+});
+
+test('producto enviado no se edita; duplicarlo crea uno pendiente y cancelar conserva motivo', () => {
+    const orden = preparar();
+    const comensalId = orden.comensales[0].id;
+    const productoOrdenId = orden.comensales[0].productos[0].id;
+    ordenes().enviarACocina(orden.id);
+    ordenes().actualizarProducto({ comensalId, productoOrdenId, cantidad: 3, modificadores: [], observaciones: 'Cambio' });
+    assert.equal(ordenes().calcularTotalOrdenActiva(), 100);
+    ordenes().duplicarProducto({ comensalId, productoOrdenId });
+    const duplicado = ordenes().obtenerOrdenActiva().comensales[0].productos[1];
+    assert.equal(duplicado.enviadoACocina, false);
+    assert.equal(duplicado.fechaEnvioCocina, undefined);
+    ordenes().cancelarProducto({ comensalId, productoOrdenId, motivo: 'Cliente cambió de platillo' });
+    assert.throws(() => ordenes().avanzarProductoCocina(orden.id, productoOrdenId, 'PREPARANDO'));
+    assert.equal(ordenes().obtenerOrdenActiva().comensales[0].productos[0].motivoCancelacion, 'Cliente cambió de platillo');
+    assert.equal(ordenes().calcularTotalOrdenActiva(), 100);
+});
+
+const { useCorteStore: corteStore } = require('../src/modules/caja/store/corte.store.ts');
+test('corte separa efectivo neto, tarjeta y propinas y no vuelve a incluir pagos cerrados', async () => {
+    corteStore.setState({ cortes: [] });
+    const cuenta = caja().generarCuentaCompleta(preparar([100]));
+    pagar(cuenta, { metodoPago: 'MIXTO', importeTarjeta: 60, efectivoRecibido: 100,
+        propina: { ...sinPropina, valorCapturado: 10 } });
+    const corte = corteStore.getState().cerrarCorte(48);
+    assert.deepEqual(corte.totales, { cantidad: 1, consumo: 100, propinas: 10, total: 110, efectivo: 50, tarjeta: 60 });
+    assert.equal(corte.diferencia, -2);
+    assert.throws(() => corteStore.getState().cerrarCorte(0), /pagos nuevos/);
+    pagar(caja().generarCuentaCompleta(preparar([25])), { metodoPago: 'TARJETA' });
+    const siguiente = corteStore.getState().cerrarCorte(0);
+    assert.equal(siguiente.totales.total, 25);
+    assert.equal(siguiente.totales.efectivo, 0);
+    assert.ok(!siguiente.pagosIds.some((id) => corte.pagosIds.includes(id)));
+    await corteStore.persist.rehydrate();
+    assert.equal(corteStore.getState().cortes.length, 2);
+});
+
+test('corte rechaza importes inválidos sin alterar el historial', () => {
+    corteStore.setState({ cortes: [] });
+    pagar(caja().generarCuentaCompleta(preparar()));
+    for (const importe of [-1, NaN, Infinity, 100000000]) assert.throws(() => corteStore.getState().cerrarCorte(importe));
+    assert.equal(corteStore.getState().cortes.length, 0);
+});
+
+const { useCatalogoStore: catalogoStore } = require('../src/modules/catalogo/store/catalogo.store.ts');
+test('catálogo editable persiste cambios y conserva precios de productos ya capturados', async () => {
+    const original = catalogoStore.getState().productos[0];
+    const orden = preparar([original.precio]);
+    catalogoStore.getState().guardarProducto({ ...original, precio: original.precio + 10, disponible: false });
+    await catalogoStore.persist.rehydrate();
+    assert.equal(catalogoStore.getState().productos[0].precio, original.precio + 10);
+    assert.equal(catalogoStore.getState().productos[0].disponible, false);
+    assert.equal(ordenes().calcularTotalPorOrdenId(orden.id), original.precio);
+    catalogoStore.getState().guardarProducto(original);
+});
+
+test('catálogo rechaza precios y referencias inválidas', () => {
+    const catalogo = catalogoStore.getState();
+    const original = catalogo.productos[0];
+    for (const cambio of [{ precio: -1 }, { precio: NaN }, { precio: 1.001 }, { nombre: ' ' },
+        { categoriaId: 'inexistente' }, { modificadoresIds: ['inexistente'] }]) {
+        assert.throws(() => catalogo.guardarProducto({ ...original, ...cambio }));
+    }
+    assert.equal(catalogoStore.getState().productos[0].precio, original.precio);
+    assert.throws(() => catalogo.guardarCategoria({ ...catalogo.categorias[0], nombre: '' }));
+    assert.throws(() => catalogo.guardarModificador({ ...catalogo.modificadores[0], precio: Infinity }));
+});

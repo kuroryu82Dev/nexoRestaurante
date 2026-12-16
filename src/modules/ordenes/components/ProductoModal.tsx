@@ -17,7 +17,7 @@
 |--------------------------------------------------------------------------
 */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Modificador } from '../../catalogo/types/modificador.types';
 import type {
     ModificadorSeleccionado,
@@ -50,33 +50,15 @@ export function ProductoModal({
     onClose,
     onConfirm,
 }: Props) {
-    const [cantidad, setCantidad] = useState(1);
+    const [cantidad, setCantidad] = useState(() => modo === 'EDITAR' && productoOrden && !productoOrden.modificadores.length ? productoOrden.cantidad : 1);
     const [modificadoresSeleccionados, setModificadoresSeleccionados] = useState<
         ModificadorSeleccionado[]
-    >([]);
-    const [observaciones, setObservaciones] = useState('');
+    >(() => modo === 'EDITAR' && productoOrden ? productoOrden.modificadores : []);
+    const [observaciones, setObservaciones] = useState(() => modo === 'EDITAR' ? productoOrden?.observaciones ?? '' : '');
+    const [error, setError] = useState('');
 
     const tieneModificadoresSeleccionados =
         modificadoresSeleccionados.length > 0;
-
-    useEffect(() => {
-        if (!open) return;
-
-        if (modo === 'EDITAR' && productoOrden) {
-            setCantidad(
-                productoOrden.modificadores.length > 0
-                    ? 1
-                    : productoOrden.cantidad
-            );
-            setModificadoresSeleccionados(productoOrden.modificadores);
-            setObservaciones(productoOrden.observaciones);
-            return;
-        }
-
-        setCantidad(1);
-        setModificadoresSeleccionados([]);
-        setObservaciones('');
-    }, [open, modo, productoOrden]);
 
     const totalExtrasUnitario = useMemo(() => {
         return modificadoresSeleccionados.reduce(
@@ -108,6 +90,7 @@ export function ProductoModal({
 
     const toggleModificador = (modificador: Modificador) => {
         setCantidad(1);
+        setError('');
 
         setModificadoresSeleccionados((prev) => {
             const existe = prev.some(
@@ -118,8 +101,9 @@ export function ProductoModal({
                 return prev.filter((item) => item.modificadorId !== modificador.id);
             }
 
+            const restantes = modificador.tipo === 'RADIO' ? prev.filter((item) => !modificadores.some((m) => m.id === item.modificadorId && m.tipo === 'RADIO' && m.grupo === modificador.grupo)) : prev;
             return [
-                ...prev,
+                ...restantes,
                 {
                     modificadorId: modificador.id,
                     nombre: modificador.nombre,
@@ -132,6 +116,10 @@ export function ProductoModal({
     };
 
     const confirmar = () => {
+        const faltante = modificadores.find((m) => m.obligatorio && (m.tipo === 'RADIO'
+            ? !modificadoresSeleccionados.some((s) => modificadores.some((opcion) => opcion.id === s.modificadorId && opcion.tipo === 'RADIO' && opcion.grupo === m.grupo))
+            : !estaSeleccionado(m.id)));
+        if (faltante) { setError(`Selecciona ${faltante.tipo === 'RADIO' ? `una opción de ${faltante.grupo}` : faltante.nombre}.`); return; }
         onConfirm({
             cantidad: tieneModificadoresSeleccionados ? 1 : cantidad,
             modificadores: modificadoresSeleccionados,
@@ -254,16 +242,17 @@ export function ProductoModal({
                                         );
 
                                         return (
+                                            <div key={modificador.id}>
                                             <button
-                                                key={modificador.id}
                                                 type="button"
+                                                aria-pressed={seleccionado}
                                                 onClick={() => toggleModificador(modificador)}
-                                                className={`rounded-xl border px-3 py-2 text-left text-xs font-semibold ${seleccionado
+                                                className={`min-h-11 w-full rounded-xl border px-3 py-2 text-left text-xs font-semibold ${seleccionado
                                                         ? 'border-blue-600 bg-blue-50 text-blue-700'
                                                         : 'border-slate-200 bg-white text-slate-600'
                                                     }`}
                                             >
-                                                <div>{modificador.nombre}</div>
+                                                <div>{modificador.nombre}{modificador.obligatorio ? ' *' : ''}</div>
 
                                                 <div className="text-[11px] opacity-70">
                                                     {modificador.precio > 0
@@ -271,6 +260,17 @@ export function ProductoModal({
                                                         : 'Sin costo'}
                                                 </div>
                                             </button>
+                                            {seleccionado && modificador.tipo === 'CANTIDAD' && <label className="mt-2 flex items-center gap-2 text-sm">Cantidad de {modificador.nombre}
+                                                <input type="number" min="1" max="99" step="1" className="min-h-11 w-20 rounded-lg border p-2"
+                                                    value={modificadoresSeleccionados.find((m) => m.modificadorId === modificador.id)?.cantidad ?? 1}
+                                                    onChange={(e) => {
+                                                        const nuevaCantidad = Number(e.target.value);
+                                                        if (!Number.isInteger(nuevaCantidad) || nuevaCantidad < 1 || nuevaCantidad > 99) return;
+                                                        setModificadoresSeleccionados((prev) => prev.map((m) => m.modificadorId === modificador.id
+                                                            ? { ...m, cantidad: nuevaCantidad, subtotal: Math.round(m.precioUnitario * nuevaCantidad * 100) / 100 } : m));
+                                                    }} />
+                                            </label>}
+                                            </div>
                                         );
                                     })}
                                 </div>
@@ -288,6 +288,7 @@ export function ProductoModal({
                 </div>
 
                 <div className="flex justify-end gap-3 border-t pt-3">
+                    {error && <p role="alert" className="mr-auto text-sm text-red-700">{error}</p>}
                     <button
                         type="button"
                         onClick={onClose}

@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useOrdenStore } from '../../ordenes/store/orden.store';
 import { useCajaStore } from '../store/caja.store';
+import { useSearchParams } from 'react-router-dom';
+import { TicketPago } from '../components/TicketPago';
 import { CuentaCard } from '../components/CuentaCard';
 import { PagoModal } from '../components/PagoModal';
 import { ResumenPago } from '../components/ResumenPago';
 import type { Pago, RegistrarPagoParams } from '../types/pago.types';
 
 export function CajaPage() {
+    const [parametros, setParametros] = useSearchParams();
+    const ordenSolicitada = parametros.get('orden');
+    const [ticket, setTicket] = useState<Pago | null>(null);
     const ordenes = useOrdenStore((state) => state.ordenes);
     const { cuentas, generarCuentaCompleta, generarCuentasPorComensal, registrarPago,
         reemplazarCuentasPorCuentaCompleta, cancelarCuentasPendientesPorOrden } = useCajaStore();
@@ -23,7 +28,7 @@ export function CajaPage() {
         return () => window.clearTimeout(temporizador);
     }, [ultimoPago]);
     const cuentaSeleccionada = cuentas.find((c) => c.id === cuentaId);
-    const ordenesActivas = ordenes.filter((o) => o.estado !== 'PAGADA' && o.estado !== 'CANCELADA');
+    const ordenesActivas = ordenes.filter((o) => o.estado !== 'PAGADA' && o.estado !== 'CANCELADA' && (!ordenSolicitada || o.id === ordenSolicitada));
     const ejecutar = (accion: () => unknown) => {
         setError(''); setMensaje(''); setUltimoPago(null);
         try { accion(); } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo completar la operación.'); }
@@ -42,9 +47,10 @@ export function CajaPage() {
     return (
         <section className="space-y-5 p-4 md:p-6">
             <div><h1 className="text-3xl font-bold">Caja</h1><p className="text-slate-500">Administración de cuentas y pagos</p></div>
+            {ordenSolicitada && <button type="button" className="min-h-11 rounded-xl bg-slate-200 px-4 py-2 font-semibold" onClick={() => setParametros({})}>Ver todas las órdenes</button>}
             {error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-red-700">{error}</p>}
             {mensaje && <p role="status" className="rounded-xl bg-green-50 p-4 text-green-800">{mensaje}</p>}
-            {ultimoPago && <div className="max-w-lg"><ResumenPago pago={ultimoPago} /></div>}
+            {ultimoPago && <div className="max-w-lg"><ResumenPago pago={ultimoPago} onVerTicket={() => setTicket(ultimoPago)} /></div>}
             {ordenesActivas.length === 0 && <p className="rounded-2xl bg-white p-8 text-center text-slate-500">No existen órdenes activas.</p>}
             {ordenesActivas.map((orden) => {
                 const activas = cuentas.filter((c) => c.ordenId === orden.id && c.estado !== 'REEMPLAZADA' && c.estado !== 'CANCELADA');
@@ -92,11 +98,12 @@ export function CajaPage() {
                     {cuentas.flatMap((c) => c.pagos.map((pago) => ({ pago, ordenId: c.ordenId })))
                         .sort((a, b) => b.pago.fechaPago.localeCompare(a.pago.fechaPago)).map(({ pago, ordenId }) => <div key={pago.id}>
                             <p className="mb-2 font-semibold">{ordenes.find((o) => o.id === ordenId)?.folio ?? ordenId}</p>
-                            <ResumenPago pago={pago} />
+                            <ResumenPago pago={pago} onVerTicket={() => setTicket(pago)} />
                         </div>)}
                 </div>
             </details>
             {cuentaSeleccionada && <PagoModal key={cuentaSeleccionada.id} cuenta={cuentaSeleccionada} onClose={() => setCuentaId(null)} onConfirm={confirmarPago} />}
+            {ticket && <TicketPago pago={ticket} onClose={() => setTicket(null)} />}
         </section>
     );
 }
