@@ -7,12 +7,15 @@ import { Numero } from '../../administracion/components/Numero';
 import { Avisos } from '../../administracion/components/Avisos';
 import { useAccionAdmin } from '../../administracion/hooks/useAccionAdmin';
 
-export function ComprasPanel() {
+export function ComprasPanel({ insumoInicialId = '' }: { insumoInicialId?: string }) {
     const { insumos, proveedores, compras, guardarProveedor, registrarCompra } = useInventarioStore();
     const [proveedor, setProveedor] = useState<Proveedor | null>(null);
     const [proveedorId, setProveedorId] = useState('');
     const [documento, setDocumento] = useState('');
-    const [lineas, setLineas] = useState<{ insumoId: string; presentaciones: number; costoTotal: number }[]>([]);
+    const [lineas, setLineas] = useState<{ insumoId: string; presentaciones: number; costoTotal: number }[]>(() => {
+        const insumo = insumos.find((i) => i.id === insumoInicialId && i.activo);
+        return insumo ? [{ insumoId: insumo.id, presentaciones: 1, costoTotal: insumo.costoReferencia }] : [];
+    });
     const accion = useAccionAdmin();
     const activos = insumos.filter((i) => i.activo);
     return <div className="space-y-5"><Avisos {...accion} />

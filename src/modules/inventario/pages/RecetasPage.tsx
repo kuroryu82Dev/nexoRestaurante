@@ -4,6 +4,7 @@ import { costearReceta, useInventarioStore } from '../store/inventario.store';
 import { useAdminStore } from '../../administracion/store/admin.store';
 import { useCatalogoStore } from '../../catalogo/store/catalogo.store';
 import { RecetaForm } from '../components/RecetaForm';
+import { VerRecetaModal } from '../components/VerRecetaModal';
 import type { Receta } from '../types/inventario.types';
 import { useAccionAdmin } from '../../administracion/hooks/useAccionAdmin';
 import { Avisos } from '../../administracion/components/Avisos';
@@ -21,6 +22,7 @@ export function RecetasPage() {
     const catalogo = useCatalogoStore();
     const admin = useAdminStore();
     const [receta, setReceta] = useState<Receta | null>(null);
+    const [recetaVistaId, setRecetaVistaId] = useState<string | null>(null);
     const [importadas, setImportadas] = useState<Receta[] | null>(null);
     const [produccion, setProduccion] = useState({ recetaId: '', cantidad: 1 });
     const accion = useAccionAdmin();
@@ -59,9 +61,10 @@ export function RecetasPage() {
                     {producto && puedeMenu && <button className={boton} onClick={() => accion.ejecutar(() => catalogo.guardarProducto({ ...producto, precio: calculo!.precioSugerido }), 'Precio sugerido aplicado al menú. Los consumos existentes conservan su precio.')}>Aplicar precio al menú</button>}
                 </>}
                 {aviso && <p className="text-sm text-amber-800">{aviso}</p>}
-                <button className={secundario} onClick={() => setReceta(structuredClone(r))}>Editar receta</button><p className="break-all text-xs text-slate-400">ID: {r.id}</p>
+                <div className="flex flex-wrap gap-3"><button type="button" className={boton} onClick={() => setRecetaVistaId(r.id)}>Ver receta</button><button type="button" className={secundario} onClick={() => setReceta(structuredClone(r))}>Editar receta</button></div><p className="break-all text-xs text-slate-400">ID: {r.id}</p>
             </article>;
         })}</div>
+        {recetaVistaId && <VerRecetaModal recetaId={recetaVistaId} onCerrar={() => setRecetaVistaId(null)} />}
         <details className="rounded-2xl bg-white p-5"><summary className="cursor-pointer font-bold">Registrar producción fuera de comandas</summary><p className="my-3 text-sm text-slate-500">Descuenta ingredientes de platillos producidos fuera del servicio. Las comandas con receta descuentan automáticamente al marcar Preparar; no las registres nuevamente aquí. Las preparaciones intermedias se desglosan al producir el platillo y no generan existencias independientes.</p>
             <form className="grid max-w-2xl items-end gap-4 md:grid-cols-2" onSubmit={(e) => { e.preventDefault(); accion.ejecutar(() => { producir(produccion.recetaId, produccion.cantidad, `manual-${crypto.randomUUID()}`); setProduccion({ ...produccion, cantidad: 1 }); }, 'Producción registrada. Ingredientes descontados.'); }}>
                 <label>Receta<select required className={campo} value={produccion.recetaId} onChange={(e) => setProduccion({ ...produccion, recetaId: e.target.value })}><option value="">Selecciona receta</option>{recetas.filter((r) => r.activa && r.destino !== 'PREPARACION').map((r) => <option key={r.id} value={r.id}>{r.nombre}</option>)}</select></label>

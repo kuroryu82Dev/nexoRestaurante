@@ -15,6 +15,7 @@ export interface Producto {
     categoriaId: string;
     nombre: string;
     descripcion?: string;
+    imagenUrl?: string;
     precio: number;
     tipo: TipoProducto;
     estacionDestino: EstacionDestino;

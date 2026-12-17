@@ -50,6 +50,34 @@ conservan su objetivo; cambiar el predeterminado no cambia sus precios.
 
 ## Insumos y compras
 
+La pestaña Insumos usa una tabla operativa con búsqueda por nombre, código/SKU
+o categoría (sin distinguir acentos), filtros de categoría, existencias y
+actividad. Por defecto muestra activos; se pueden consultar también inactivos.
+Los estados distinguen normal, existencia baja y agotado. Los encabezados permiten
+ordenar por nombre, categoría y existencia; esta última agrupa primero por unidad
+base para no mezclar magnitudes incompatibles. La paginación admite 25, 50 o 100
+insumos y vuelve a la primera página al cambiar filtros u orden.
+
+La tabla muestra gramos convertidos a kg y mililitros a L; la ficha conserva
+también las cantidades en la unidad base. El costo promedio es una columna
+opcional y solo se habilita con permiso Consultar costos. El resumen general
+muestra cantidades de activos, bajos y agotados; su valor total no se limita al
+filtro de búsqueda.
+
+Pulsar el nombre o Ver detalle abre una ficha lateral con presentación,
+rendimiento, equivalencias de botellas/copas y últimos cinco movimientos.
+Desde ahí se puede editar (con permiso), registrar compra o merma, iniciar
+conteo y abrir el historial completo filtrado. Los accesos de cada fila llevan
+el insumo preseleccionado a la operación correspondiente. El formulario de
+conteo sigue siendo independiente de la consulta del inventario.
+
+El código/SKU es opcional, único y se guarda en mayúsculas. Acepta hasta 40
+letras sin acentos, números, puntos y guiones; no necesita asignarse a insumos
+que ya existían. La ficha se cierra con el botón, Escape o pulsando fuera.
+
+En esta etapa la búsqueda y paginación se realizan en el navegador. El backend
+deberá proporcionar consultas filtradas y paginadas para grandes inventarios.
+
 1. Crear insumos en Administración → Inventario → Insumos.
 2. Definir categoría, presentación, contenido, unidad, costo de referencia,
    rendimiento aprovechable y existencia mínima.
@@ -81,6 +109,13 @@ Se pueden cargar hasta 200 recetas y archivos de hasta 1 MB. No se interpretan
 fotografías, PDFs ni hojas Excel en esta etapa.
 
 Cada receta define su rendimiento completo y los ingredientes de ese lote.
+El botón **Ver receta** de cada tarjeta abre una consulta con ingredientes,
+cantidades y preparación. Puedes cerrarla con Cerrar, Escape o pulsando fuera
+del popup. Si el producto vinculado tiene imagen, se muestra encima de los
+ingredientes. La imagen se configura en Menú → Editar producto → Imagen del
+producto (URL opcional), con una URL http/https o una ruta local que comience
+con /. Si no hay imagen o no carga, el texto de la receta sigue disponible.
+
 Las recetas de productos y modificadores rinden porciones/piezas. Una receta
 intermedia puede rendir gramos, kilos, ml, litros o piezas y formar parte de
 otra receta. Las referencias circulares se rechazan.

@@ -71,6 +71,9 @@ export const useInventarioStore = create<InventarioStore>()(persist((set, get) =
         exigirPermiso('CONFIGURACION');
         exigirPermiso('VER_COSTOS');
         validarNombre(insumo.nombre);
+        const codigo = insumo.codigo?.trim().toUpperCase();
+        if (codigo && !/^[A-Z0-9._-]{1,40}$/.test(codigo)) throw new Error('El código debe tener hasta 40 letras, números, puntos o guiones, sin espacios.');
+        if (codigo && get().insumos.some((i) => i.id !== insumo.id && i.codigo?.trim().toUpperCase() === codigo)) throw new Error('Ya existe un insumo con ese código.');
         if (!insumo.id || !insumo.categoria.trim() || !insumo.presentacionCompra.trim()) throw new Error('Indica categoría y presentación de compra.');
         if (!['G', 'ML', 'PZA'].includes(insumo.unidadBase) || !positivo(insumo.contenidoCompra) || contenidoBase(insumo) <= 0) throw new Error('El contenido de compra no es válido.');
         if (!costoValido(insumo.costoReferencia) || !Number.isFinite(insumo.minimo) || insumo.minimo < 0) throw new Error('Revisa el costo de referencia y el mínimo.');
@@ -79,7 +82,7 @@ export const useInventarioStore = create<InventarioStore>()(persist((set, get) =
         const previo = get().insumos.find((i) => i.id === insumo.id);
         if (previo && previo.unidadBase !== insumo.unidadBase && (get().movimientos.some((m) => m.insumoId === insumo.id) || get().recetas.some((r) => r.ingredientes.some((i) => i.tipo === 'INSUMO' && i.referenciaId === insumo.id)))) throw new Error('No se puede cambiar la unidad base de un insumo con movimientos o recetas.');
         if (get().insumos.some((i) => i.id !== insumo.id && i.nombre.trim().toLowerCase() === insumo.nombre.trim().toLowerCase())) throw new Error('Ya existe ese insumo.');
-        const insumos = reemplazar(get().insumos, { ...insumo, nombre: insumo.nombre.trim() });
+        const insumos = reemplazar(get().insumos, { ...insumo, nombre: insumo.nombre.trim(), codigo: codigo || undefined });
         validarRecetas(get().recetas, insumos);
         set({ insumos });
     },

@@ -1,11 +1,13 @@
 export type Unidad = 'G' | 'KG' | 'ML' | 'L' | 'PZA';
 export type UnidadBase = 'G' | 'ML' | 'PZA';
 export interface Insumo {
+    codigo?: string;
     id: string; nombre: string; categoria: string; unidadBase: UnidadBase;
     presentacionCompra: string; contenidoCompra: number; unidadCompra: Unidad;
     costoReferencia: number; rendimientoPorcentaje: number; minimo: number; activo: boolean;
     medidaCopa?: number;
 }
+export type OperacionInsumo = 'COMPRA' | 'MERMA' | 'CONTEO' | 'HISTORIAL';
 export interface Proveedor { id: string; nombre: string; contacto: string; telefono: string; activo: boolean }
 export interface Ingrediente { tipo: 'INSUMO' | 'RECETA'; referenciaId: string; cantidad: number; unidad: Unidad }
 export interface Receta {

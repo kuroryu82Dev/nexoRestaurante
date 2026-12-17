@@ -34,12 +34,22 @@ export const useCatalogoStore = create<CatalogoStore>()(persist((set, get) => ({
     guardarProducto: (producto) => {
         exigirPermiso('MENU');
         validarNombre(producto.nombre); validarPrecio(producto.precio);
+        const imagenUrl = producto.imagenUrl?.trim();
+        if (imagenUrl) {
+            let valida = false;
+            try {
+                const url = new URL(imagenUrl, 'https://nexo.local');
+                valida = (imagenUrl.startsWith('/') && !imagenUrl.startsWith('//') || /^https?:\/\//i.test(imagenUrl))
+                    && ['http:', 'https:'].includes(url.protocol) && imagenUrl.length <= 2048;
+            } catch { /* El mensaje de validación se muestra debajo. */ }
+            if (!valida) throw new Error('La imagen debe usar una URL http/https o una ruta local que comience con /.');
+        }
         if (!get().categorias.some((c) => c.id === producto.categoriaId)) throw new Error('Selecciona una categoría existente.');
         if (producto.modificadoresIds.some((id) => !get().modificadores.some((m) => m.id === id))) throw new Error('Selecciona modificadores existentes.');
         if (!['NORMAL', 'POR_PESO', 'COMBO', 'BUFFET'].includes(producto.tipo)
             || !['COCINA', 'BARRA', 'POSTRES', 'CAFETERIA'].includes(producto.estacionDestino)) throw new Error('Selecciona un tipo y estación válidos.');
         if (!Number.isInteger(producto.tiempoPreparacionMinutos) || producto.tiempoPreparacionMinutos < 0) throw new Error('El tiempo debe ser un número entero mayor o igual a cero.');
-        set((s) => ({ productos: guardar(s.productos, { ...producto, nombre: producto.nombre.trim() }) }));
+        set((s) => ({ productos: guardar(s.productos, { ...producto, nombre: producto.nombre.trim(), imagenUrl: imagenUrl || undefined }) }));
     },
     guardarCategoria: (categoria) => {
         exigirPermiso('MENU');

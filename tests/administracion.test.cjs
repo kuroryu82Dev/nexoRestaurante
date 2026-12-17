@@ -16,6 +16,7 @@ const { useCatalogoStore } = require('../src/modules/catalogo/store/catalogo.sto
 const { useOrdenStore } = require('../src/modules/ordenes/store/orden.store.ts');
 const { useCajaStore } = require('../src/modules/caja/store/caja.store.ts');
 const { useDatosMuestraStore } = require('../src/modules/administracion/store/datosMuestra.store.ts');
+const { resumirInsumos, normalizarBusqueda } = require('../src/modules/inventario/utils/listadoInsumos.ts');
 const inv = () => useInventarioStore.getState();
 const admin = () => useAdminStore.getState();
 const ordenes = () => useOrdenStore.getState();
@@ -316,4 +317,44 @@ test('identificadores existentes y perfiles sin permiso no pueden sobrescribirse
     admin().seleccionarUsuario('mesero-prueba');
     assert.throws(() => useDatosMuestraStore.getState().cargar(), /permiso/);
     assert.equal(inv().compras.length, 0);
+});
+
+test('imagen opcional del producto persiste y rechaza protocolos incompatibles', async () => {
+    const original = producto();
+    useCatalogoStore.getState().guardarProducto({ ...original, imagenUrl: ' /imagenes/hamburguesa.jpg ' });
+    await useCatalogoStore.persist.rehydrate();
+    assert.equal(producto().imagenUrl, '/imagenes/hamburguesa.jpg');
+    for (const imagenUrl of ['javascript:alert(1)', 'data:image/svg+xml,test', 'ftp://example.com/foto.jpg', '//example.com/foto.jpg', 'foto.jpg']) {
+        assert.throws(() => useCatalogoStore.getState().guardarProducto({ ...original, imagenUrl }), /imagen/);
+        assert.equal(producto().imagenUrl, '/imagenes/hamburguesa.jpg');
+    }
+    useCatalogoStore.getState().guardarProducto({ ...original, imagenUrl: 'https://example.com/foto.jpg' });
+    assert.equal(producto().imagenUrl, 'https://example.com/foto.jpg');
+    useCatalogoStore.getState().guardarProducto({ ...original, imagenUrl: '' });
+    assert.equal(producto().imagenUrl, undefined);
+});
+
+test('códigos de insumos se normalizan, persisten y no pueden duplicarse', async () => {
+    carne();
+    inv().guardarInsumo({ ...inv().insumos[0], codigo: ' carne-001 ' });
+    await useInventarioStore.persist.rehydrate();
+    assert.equal(inv().insumos[0].codigo, 'CARNE-001');
+    assert.throws(() => inv().guardarInsumo({ ...inv().insumos[0], id: 'otro', nombre: 'Otro', codigo: 'carne-001' }), /código/);
+    assert.throws(() => inv().guardarInsumo({ ...inv().insumos[0], codigo: 'CON ESPACIOS' }), /código/);
+    assert.equal(inv().insumos.length, 1);
+    assert.equal(inv().insumos[0].codigo, 'CARNE-001');
+});
+
+test('resumen de insumos usa el último saldo, distingue estados y mantiene las unidades y costos', () => {
+    useDatosMuestraStore.getState().cargar();
+    inv().guardarInsumo({ ...inv().insumos.find((i) => i.id === 'muestra-pan'), id: 'inactivo', nombre: 'Inactivo', activo: false });
+    inv().guardarInsumo({ ...inv().insumos.find((i) => i.id === 'muestra-pan'), id: 'sin-stock', nombre: 'Sin stock', activo: true });
+    const filas = resumirInsumos(inv().insumos, inv().movimientos);
+    assert.equal(filas.find((f) => f.insumo.id === 'muestra-vino').existencia, 7500);
+    assert.equal(filas.find((f) => f.insumo.id === 'muestra-vino').costoPromedio, 0.24);
+    assert.equal(filas.find((f) => f.insumo.id === 'muestra-servilletas').estado, 'BAJO');
+    assert.equal(filas.find((f) => f.insumo.id === 'inactivo').estado, 'INACTIVO');
+    assert.equal(filas.find((f) => f.insumo.id === 'sin-stock').estado, 'AGOTADO');
+    assert.equal(filas.find((f) => f.insumo.id === 'sin-stock').costoPromedio, 8);
+    assert.equal(normalizarBusqueda('  LÁCTEOS  '), 'lacteos');
 });

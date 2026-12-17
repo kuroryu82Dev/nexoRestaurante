@@ -6,9 +6,9 @@ import { Numero } from '../../administracion/components/Numero';
 import { Avisos } from '../../administracion/components/Avisos';
 import { useAccionAdmin } from '../../administracion/hooks/useAccionAdmin';
 
-export function ConteosPanel() {
+export function ConteosPanel({ insumoInicialId = '' }: { insumoInicialId?: string }) {
     const { insumos, movimientos, ajustarConteo } = useInventarioStore();
-    const [insumoId, setInsumoId] = useState('');
+    const [insumoId, setInsumoId] = useState(insumoInicialId);
     const [sesion, setSesion] = useState<{ esperado: number; ultimoMovimientoId: string | null } | null>(null);
     const [fisico, setFisico] = useState(NaN);
     const [botellas, setBotellas] = useState(0);
