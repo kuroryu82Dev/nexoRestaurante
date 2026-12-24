@@ -6,6 +6,7 @@ import { TicketPago } from '../components/TicketPago';
 import { CuentaCard } from '../components/CuentaCard';
 import { PagoModal } from '../components/PagoModal';
 import { ResumenPago } from '../components/ResumenPago';
+import { AgruparCuentasModal } from '../components/AgruparCuentasModal';
 import type { Pago, RegistrarPagoParams } from '../types/pago.types';
 
 export function CajaPage() {
@@ -16,6 +17,8 @@ export function CajaPage() {
     const { cuentas, generarCuentaCompleta, generarCuentasPorComensal, registrarPago,
         reemplazarCuentasPorCuentaCompleta, cancelarCuentasPendientesPorOrden } = useCajaStore();
     const [cuentaId, setCuentaId] = useState<string | null>(null);
+    const [agrupandoOrdenId, setAgrupandoOrdenId] = useState<string | null>(null);
+    const ordenAgrupando = ordenes.find((o) => o.id === agrupandoOrdenId);
     const [mensaje, setMensaje] = useState('');
     const [error, setError] = useState('');
     const [ultimoPago, setUltimoPago] = useState<Pago | null>(null);
@@ -72,7 +75,9 @@ export function CajaPage() {
                             {activas.length === 0 ? <div className="flex flex-wrap gap-3">
                                 <button className={`${boton} bg-blue-700`} onClick={() => ejecutar(() => generarCuentaCompleta(orden))}>Cuenta completa</button>
                                 <button className={`${boton} bg-green-700`} onClick={() => ejecutar(() => generarCuentasPorComensal(orden))}>Por comensal</button>
+                                <button className={`${boton} bg-indigo-700`} onClick={() => setAgrupandoOrdenId(orden.id)}>Agrupar comensales</button>
                             </div> : <>
+                                {pendientes.length > 0 && <button type="button" className={`${boton} mb-4 bg-indigo-700`} onClick={() => setAgrupandoOrdenId(orden.id)}>Agrupar comensales pendientes</button>}
                                 {pagadas.length === 0 && <div className="mb-4 flex flex-wrap gap-3">
                                     <button className={`${boton} bg-slate-800`} onClick={() => {
                                         if (window.confirm('¿Reemplazar las cuentas pendientes por una cuenta completa?')) ejecutar(() => reemplazarCuentasPorCuentaCompleta(orden));
@@ -103,6 +108,11 @@ export function CajaPage() {
                 </div>
             </details>
             {cuentaSeleccionada && <PagoModal key={cuentaSeleccionada.id} cuenta={cuentaSeleccionada} onClose={() => setCuentaId(null)} onConfirm={confirmarPago} />}
+            {ordenAgrupando && <AgruparCuentasModal orden={ordenAgrupando}
+                cuentas={cuentas.filter((c) => c.ordenId === ordenAgrupando.id && c.estado !== 'REEMPLAZADA' && c.estado !== 'CANCELADA')}
+                onClose={() => setAgrupandoOrdenId(null)} onConfirm={() => {
+                    setAgrupandoOrdenId(null); setError(''); setMensaje('Cuentas agrupadas listas para cobrar.');
+                }} />}
             {ticket && <TicketPago pago={ticket} onClose={() => setTicket(null)} />}
         </section>
     );

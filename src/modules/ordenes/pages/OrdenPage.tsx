@@ -25,6 +25,7 @@ import { ResumenOrden } from '../components/ResumenOrden';
 
 import { useOrdenStore } from '../store/orden.store';
 import { useCajaStore } from '../../caja/store/caja.store';
+import { AgruparCuentasModal } from '../../caja/components/AgruparCuentasModal';
 import { useMesaStore } from '../../mesas/store/mesa.store';
 import { obtenerEstadoCaptura } from '../utils/estadoCaptura';
 import { tienePermiso } from '../../administracion/store/admin.store';
@@ -100,6 +101,7 @@ export function OrdenPage() {
 
     const [mensajeError, setMensajeError] = useState('');
     const [solicitandoCuenta, setSolicitandoCuenta] = useState(false);
+    const [agrupandoCuenta, setAgrupandoCuenta] = useState(false);
     const [mensaje, setMensaje] = useState('');
 
     const retomarCaptura = () => {
@@ -421,10 +423,19 @@ export function OrdenPage() {
                     <div className="flex flex-col gap-3">
                         <button autoFocus type="button" onClick={() => solicitarCuenta(false)} className="min-h-11 rounded-xl bg-green-700 p-3 font-semibold text-white">Cuenta completa</button>
                         <button type="button" onClick={() => solicitarCuenta(true)} className="min-h-11 rounded-xl bg-blue-700 p-3 font-semibold text-white">Por comensal</button>
+                        <button type="button" onClick={() => { setSolicitandoCuenta(false); setAgrupandoCuenta(true); }} className="min-h-11 rounded-xl bg-indigo-700 p-3 font-semibold text-white">Agrupar comensales</button>
                         <button type="button" onClick={() => setSolicitandoCuenta(false)} className="min-h-11 rounded-xl bg-slate-100 p-3">Cancelar</button>
                     </div>
                 </section>
             </div>}
+
+            {agrupandoCuenta && ordenActiva && !ordenBloqueada && <AgruparCuentasModal
+                orden={ordenActiva} cuentas={cuentas.filter((c) => c.ordenId === ordenActiva.id && c.estado !== 'REEMPLAZADA' && c.estado !== 'CANCELADA')}
+                onClose={() => setAgrupandoCuenta(false)} onConfirm={() => {
+                    setAgrupandoCuenta(false);
+                    if (tienePermiso('CAJA')) navigate(`/pagos?orden=${encodeURIComponent(ordenActiva.id)}`);
+                    else setMensaje('Cuentas agrupadas solicitadas. El personal de Caja puede continuar con el cobro.');
+                }} />}
 
             {modalProductoAbierto && !ordenBloqueada && (
                 <ProductoModal

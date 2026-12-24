@@ -156,6 +156,71 @@ test('no genera cuentas sin consumo ni permite mezclar esquemas', () => {
 });
 
 const { editarImporte, esImporteValido } = require('../src/modules/caja/utils/importe.ts');
+
+test('agrupa varios conjuntos, conserva centavos y libera al liquidar todos', () => {
+    const orden = preparar([10.05, 20.10, 30.15, 40, 50, 0]);
+    const ids = orden.comensales.map((c) => c.id);
+    const cuentas = caja().generarCuentasAgrupadas(orden, [[ids[0], ids[1]], [ids[2], ids[3]], [ids[4]]], []);
+    assert.deepEqual(cuentas.map((c) => c.subtotal), [30.15, 70.15, 50]);
+    assert.deepEqual(cuentas.map((c) => c.tipoCuenta), ['AGRUPADA', 'AGRUPADA', 'COMENSAL']);
+    assert.ok(cuentas.every((c) => c.usuarioAgrupacionId && c.usuarioAgrupacionNombre));
+    pagar(cuentas[0]); pagar(cuentas[1]);
+    assert.equal(mesaStore.getState().mesas[0].estado, 'CUENTA');
+    pagar(cuentas[2]);
+    assert.equal(ordenes().ordenes[0].estado, 'PAGADA');
+    assert.equal(mesaStore.getState().mesas[0].estado, 'LIBRE');
+});
+
+test('agrupación inválida no reemplaza ni crea cuentas', () => {
+    const orden = preparar([100, 50, 0]);
+    const ids = orden.comensales.map((c) => c.id);
+    const anteriores = caja().generarCuentasPorComensal(orden);
+    const esperadas = anteriores.map((c) => c.id);
+    for (const grupos of [[], [[]], [[ids[0]]], [[ids[0], ids[0]], [ids[1]]], [[ids[0], 'ajeno']], [[ids[0], ids[1], ids[2]]]]) {
+        assert.throws(() => caja().generarCuentasAgrupadas(orden, grupos, esperadas));
+        assert.deepEqual(caja().cuentas, anteriores);
+    }
+    assert.throws(() => caja().generarCuentasAgrupadas(orden, [[ids[0], ids[1]]], []), /cambiaron/);
+    assert.deepEqual(caja().cuentas, anteriores);
+});
+
+test('reagrupa pendientes después de un pago sin modificar la cuenta pagada', () => {
+    const orden = preparar([100, 50, 25, 10]);
+    const ids = orden.comensales.map((c) => c.id);
+    const anteriores = caja().generarCuentasPorComensal(orden);
+    pagar(anteriores[0]);
+    const pagada = caja().cuentas[0];
+    const nuevas = caja().generarCuentasAgrupadas(orden, [[ids[1], ids[2]], [ids[3]]], anteriores.map((c) => c.id));
+    assert.deepEqual(caja().cuentas[0], pagada);
+    assert.equal(caja().cuentas[1].reemplazadaPorCuentaId, nuevas[0].id);
+    assert.throws(() => pagar(anteriores[1]));
+    const activas = caja().obtenerCuentasPorOrden(orden.id).map((c) => c.id);
+    assert.throws(() => caja().generarCuentasAgrupadas(orden, [[ids[0], ids[1], ids[2], ids[3]]], activas));
+    pagar(nuevas[0]); pagar(nuevas[1]);
+    assert.equal(ordenes().ordenes[0].estado, 'PAGADA');
+});
+
+test('dividir cuenta completa conserva los vínculos de todos los reemplazos', () => {
+    const orden = preparar([100, 50, 25]);
+    const anterior = caja().generarCuentaCompleta(orden);
+    const ids = orden.comensales.map((c) => c.id);
+    const nuevas = caja().generarCuentasAgrupadas(orden, [[ids[0], ids[1]], [ids[2]]], [anterior.id]);
+    assert.deepEqual(caja().cuentas[0].reemplazadaPorCuentasIds, nuevas.map((c) => c.id));
+    assert.equal(caja().cuentas[0].estado, 'REEMPLAZADA');
+    assert.equal(caja().cuentas[0].reemplazadaPorCuentaId, undefined);
+    assert.throws(() => pagar(anterior));
+});
+
+test('no reagrupa cuentas en cobro ni órdenes cerradas', () => {
+    const orden = preparar([100, 50]);
+    const cuentas = caja().generarCuentasPorComensal(orden);
+    cajaStore.setState({ cuentas: cuentas.map((c) => ({ ...c, estado: 'EN_COBRO' })) });
+    const grupos = [orden.comensales.map((c) => c.id)];
+    assert.throws(() => caja().generarCuentasAgrupadas(orden, grupos, cuentas.map((c) => c.id)), /en cobro/);
+    cajaStore.setState({ cuentas });
+    cuentas.forEach((c) => pagar(c));
+    assert.throws(() => caja().generarCuentasAgrupadas(orden, grupos, cuentas.map((c) => c.id)), /cerrada/);
+});
 test('teclado numérico conserva centavos y evita decimales duplicados', () => {
     let valor = '';
     for (const tecla of ['2', '0', '0', '.', '5', '0']) valor = editarImporte(valor, tecla);

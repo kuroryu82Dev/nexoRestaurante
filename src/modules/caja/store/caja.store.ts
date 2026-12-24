@@ -12,6 +12,7 @@ interface CajaStore {
     crearCuenta: (params: CrearCuentaParams) => Cuenta;
     generarCuentaCompleta: (orden: Orden) => Cuenta;
     generarCuentasPorComensal: (orden: Orden) => Cuenta[];
+    generarCuentasAgrupadas: (orden: Orden, grupos: string[][], cuentasEsperadas: string[]) => Cuenta[];
     registrarPago: (params: RegistrarPagoParams) => Pago;
     obtenerCuentasPorOrden: (ordenId: string) => Cuenta[];
     obtenerEstadoCobranzaOrden: (ordenId: string) => { totalCuentas: number; cuentasPagadas: number; cuentasPendientes: number };
@@ -84,6 +85,47 @@ export const useCajaStore = create<CajaStore>()(persist((set, get) => ({
         return actual.comensales.filter((c) => c.subtotal > 0).map((c) => get().crearCuenta({
             ordenId: actual.id, tipoCuenta: 'COMENSAL', comensalesIds: [c.id], subtotal: c.subtotal,
         }));
+    },
+    generarCuentasAgrupadas: (orden, grupos, cuentasEsperadas) => {
+        const actual = obtenerOrden(orden.id);
+        const existentes = get().obtenerCuentasPorOrden(actual.id);
+        if (existentes.length !== cuentasEsperadas.length || existentes.some((c) => !cuentasEsperadas.includes(c.id))) {
+            throw new Error('Las cuentas cambiaron. Cierra y vuelve a abrir la agrupación.');
+        }
+        const pendientes = existentes.filter((c) => c.estado !== 'PAGADA');
+        if (pendientes.some((c) => c.estado !== 'PENDIENTE' || c.pagos.length > 0)) {
+            throw new Error('Hay una cuenta en cobro; termina esa operación antes de agrupar.');
+        }
+        const pagados = new Set(existentes.filter((c) => c.estado === 'PAGADA').flatMap((c) => c.comensalesIds));
+        const disponibles = actual.comensales.filter((c) => c.subtotal > 0 && !pagados.has(c.id));
+        const ids = grupos.flat();
+        if (!grupos.length || grupos.some((g) => !g.length) || new Set(ids).size !== ids.length
+            || ids.length !== disponibles.length || ids.some((id) => !disponibles.some((c) => c.id === id))) {
+            throw new Error('Asigna cada comensal con saldo a una sola cuenta. Las cuentas pagadas no se pueden modificar.');
+        }
+        const responsable = obtenerResponsable();
+        const fecha = new Date().toISOString();
+        const nuevas: Cuenta[] = grupos.map((comensalesIds) => {
+            const subtotal = redondear(disponibles.filter((c) => comensalesIds.includes(c.id)).reduce((s, c) => s + c.subtotal, 0));
+            if (!montoValido(subtotal) || subtotal <= 0) throw new Error('El importe de la cuenta no es válido.');
+            return { id: crypto.randomUUID(), ordenId: actual.id,
+                tipoCuenta: comensalesIds.length > 1 ? 'AGRUPADA' : 'COMENSAL', comensalesIds: [...comensalesIds],
+                subtotal, total: subtotal, propina: { modo: 'MONTO', valorCapturado: 0, importeCalculado: 0 },
+                pagos: [], estado: 'PENDIENTE', fechaCreacion: fecha,
+                usuarioAgrupacionId: responsable.usuarioId, usuarioAgrupacionNombre: responsable.usuarioNombre };
+        });
+        const anteriores = new Set(pendientes.map((c) => c.id));
+        set((state) => ({ cuentas: [...state.cuentas.map((c) => {
+            if (!anteriores.has(c.id)) return c;
+            const reemplazos = nuevas.filter((n) => n.comensalesIds.some((id) => c.comensalesIds.includes(id))).map((n) => n.id);
+            return { ...c, estado: 'REEMPLAZADA' as const, fechaReemplazo: fecha,
+                motivoReemplazo: `Agrupación por ${responsable.usuarioNombre}`,
+                reemplazadaPorCuentaId: reemplazos.length === 1 ? reemplazos[0] : undefined,
+                reemplazadaPorCuentasIds: reemplazos };
+        }), ...nuevas] }));
+        useOrdenStore.getState().cambiarEstadoOrden(actual.id, 'CUENTA');
+        if (actual.mesaId) useMesaStore.getState().cambiarEstadoMesa(actual.mesaId, 'CUENTA');
+        return nuevas;
     },
     registrarPago: ({ cuentaId, metodoPago, canalCobro, propina, efectivoRecibido, importeTarjeta, referencia }) => {
         const cuenta = get().cuentas.find((c) => c.id === cuentaId);

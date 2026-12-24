@@ -66,6 +66,9 @@ export interface Cuenta {
     fechaPago?: string;
 
     reemplazadaPorCuentaId?: string;
+    reemplazadaPorCuentasIds?: string[];
+    usuarioAgrupacionId?: string;
+    usuarioAgrupacionNombre?: string;
     motivoReemplazo?: string;
     fechaReemplazo?: string;
 }
