@@ -156,6 +156,62 @@ test('no genera cuentas sin consumo ni permite mezclar esquemas', () => {
 });
 
 const { editarImporte, esImporteValido } = require('../src/modules/caja/utils/importe.ts');
+const { asignacionesIniciales, asignarPagador } = require('../src/modules/caja/utils/agrupacionCuentas.ts');
+
+test('cuatro comensales: el 1 paga 1, 2 y 3, y el 4 paga su consumo', async () => {
+    const orden = preparar([100, 50, 25, 40]);
+    const ids = orden.comensales.map((c) => c.id);
+    const anteriores = caja().generarCuentasPorComensal(orden);
+    let asignaciones = asignacionesIniciales(ids, anteriores);
+    asignaciones = asignarPagador(asignaciones, ids[1], ids[0]);
+    asignaciones = asignarPagador(asignaciones, ids[2], ids[0]);
+    assert.deepEqual(asignaciones, { [ids[0]]: ids[0], [ids[1]]: ids[0], [ids[2]]: ids[0], [ids[3]]: ids[3] });
+    const pagadores = [...new Set(Object.values(asignaciones))];
+    const grupos = pagadores.map((pagador) => ids.filter((id) => asignaciones[id] === pagador));
+    const cuentas = caja().generarCuentasAgrupadas(orden, grupos, anteriores.map((c) => c.id), pagadores);
+    assert.deepEqual(cuentas.map((c) => [c.pagadorComensalId, c.comensalesIds, c.subtotal]), [
+        [ids[0], ids.slice(0, 3), 175], [ids[3], [ids[3]], 40],
+    ]);
+    await cajaStore.persist.rehydrate();
+    assert.deepEqual(asignacionesIniciales(ids, caja().obtenerCuentasPorOrden(orden.id)), asignaciones);
+    pagar(cuentas[0]);
+    assert.equal(caja().obtenerEstadoCobranzaOrden(orden.id).cuentasPendientes, 1);
+    assert.equal(mesaStore.getState().mesas[0].estado, 'CUENTA');
+    pagar(cuentas[1]);
+    assert.equal(mesaStore.getState().mesas[0].estado, 'LIBRE');
+});
+
+test('separa un comensal de una cuenta completa y permite cambiar quién paga un grupo', () => {
+    const orden = preparar([100, 50, 25, 40]);
+    const ids = orden.comensales.map((c) => c.id);
+    const anterior = caja().generarCuentaCompleta(orden);
+    let asignaciones = asignacionesIniciales(ids, [anterior]);
+    asignaciones = asignarPagador(asignaciones, ids[3], ids[3]);
+    assert.deepEqual(Object.values(asignaciones), [ids[0], ids[0], ids[0], ids[3]]);
+    asignaciones = asignarPagador(asignaciones, ids[0], ids[1]);
+    assert.deepEqual(Object.values(asignaciones), [ids[1], ids[1], ids[1], ids[3]]);
+    assert.throws(() => caja().generarCuentasAgrupadas(orden, [ids.slice(0, 3), [ids[3]]], [anterior.id], [ids[3], ids[0]]), /pertenecer/);
+    assert.deepEqual(caja().cuentas, [anterior]);
+});
+
+test('el mesero puede reagrupar cuentas solicitadas sin permiso de Caja', () => {
+    const { useAdminStore, tienePermiso } = require('../src/modules/administracion/store/admin.store.ts');
+    const anterior = useAdminStore.getState();
+    try {
+        useAdminStore.setState({ usuarios: [...anterior.usuarios,
+            { id: 'mesero-prueba', nombre: 'Mesero', correo: '', rolId: 'mesero', activo: true }], usuarioActivoId: 'mesero-prueba' });
+        const orden = preparar([100, 50, 25, 40]);
+        const ids = orden.comensales.map((c) => c.id);
+        const cuentas = caja().generarCuentasPorComensal(orden);
+        assert.equal(tienePermiso('CAJA'), false);
+        const nuevas = caja().generarCuentasAgrupadas(orden, [ids.slice(0, 3), [ids[3]]], cuentas.map((c) => c.id), [ids[0], ids[3]]);
+        assert.equal(nuevas[0].subtotal, 175);
+        assert.equal(nuevas[0].usuarioAgrupacionId, 'mesero-prueba');
+        assert.equal(tienePermiso('CAJA'), false);
+    } finally {
+        useAdminStore.setState(anterior);
+    }
+});
 
 test('agrupa varios conjuntos, conserva centavos y libera al liquidar todos', () => {
     const orden = preparar([10.05, 20.10, 30.15, 40, 50, 0]);

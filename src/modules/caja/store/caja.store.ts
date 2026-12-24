@@ -12,7 +12,7 @@ interface CajaStore {
     crearCuenta: (params: CrearCuentaParams) => Cuenta;
     generarCuentaCompleta: (orden: Orden) => Cuenta;
     generarCuentasPorComensal: (orden: Orden) => Cuenta[];
-    generarCuentasAgrupadas: (orden: Orden, grupos: string[][], cuentasEsperadas: string[]) => Cuenta[];
+    generarCuentasAgrupadas: (orden: Orden, grupos: string[][], cuentasEsperadas: string[], pagadoresIds?: string[]) => Cuenta[];
     registrarPago: (params: RegistrarPagoParams) => Pago;
     obtenerCuentasPorOrden: (ordenId: string) => Cuenta[];
     obtenerEstadoCobranzaOrden: (ordenId: string) => { totalCuentas: number; cuentasPagadas: number; cuentasPendientes: number };
@@ -86,7 +86,7 @@ export const useCajaStore = create<CajaStore>()(persist((set, get) => ({
             ordenId: actual.id, tipoCuenta: 'COMENSAL', comensalesIds: [c.id], subtotal: c.subtotal,
         }));
     },
-    generarCuentasAgrupadas: (orden, grupos, cuentasEsperadas) => {
+    generarCuentasAgrupadas: (orden, grupos, cuentasEsperadas, pagadoresIds) => {
         const actual = obtenerOrden(orden.id);
         const existentes = get().obtenerCuentasPorOrden(actual.id);
         if (existentes.length !== cuentasEsperadas.length || existentes.some((c) => !cuentasEsperadas.includes(c.id))) {
@@ -104,12 +104,17 @@ export const useCajaStore = create<CajaStore>()(persist((set, get) => ({
             throw new Error('Asigna cada comensal con saldo a una sola cuenta. Las cuentas pagadas no se pueden modificar.');
         }
         const responsable = obtenerResponsable();
+        if (pagadoresIds && (pagadoresIds.length !== grupos.length
+            || grupos.some((grupo, i) => !grupo.includes(pagadoresIds[i])))) {
+            throw new Error('Quien paga debe pertenecer a su cuenta.');
+        }
         const fecha = new Date().toISOString();
-        const nuevas: Cuenta[] = grupos.map((comensalesIds) => {
+        const nuevas: Cuenta[] = grupos.map((comensalesIds, i) => {
             const subtotal = redondear(disponibles.filter((c) => comensalesIds.includes(c.id)).reduce((s, c) => s + c.subtotal, 0));
             if (!montoValido(subtotal) || subtotal <= 0) throw new Error('El importe de la cuenta no es válido.');
             return { id: crypto.randomUUID(), ordenId: actual.id,
                 tipoCuenta: comensalesIds.length > 1 ? 'AGRUPADA' : 'COMENSAL', comensalesIds: [...comensalesIds],
+                pagadorComensalId: pagadoresIds?.[i] ?? comensalesIds[0],
                 subtotal, total: subtotal, propina: { modo: 'MONTO', valorCapturado: 0, importeCalculado: 0 },
                 pagos: [], estado: 'PENDIENTE', fechaCreacion: fecha,
                 usuarioAgrupacionId: responsable.usuarioId, usuarioAgrupacionNombre: responsable.usuarioNombre };

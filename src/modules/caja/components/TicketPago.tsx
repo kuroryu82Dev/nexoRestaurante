@@ -18,6 +18,7 @@ export function TicketPago({ pago, onClose }: { pago: Pago; onClose: () => void 
             <p className="text-center">Comprobante de pago</p>
             <p>Orden: {orden?.folio ?? cuenta?.ordenId ?? '—'}</p>
             <p>Cuenta: {cuenta?.id}</p><p>Pago: {pago.id}</p>
+            {cuenta?.pagadorComensalId && <p>Paga: {orden?.comensales.find((c) => c.id === cuenta.pagadorComensalId)?.nombre}</p>}
             <p>{new Date(pago.fechaPago).toLocaleString('es-MX')}</p>
             {orden?.comensales.filter((c) => cuenta?.comensalesIds.includes(c.id)).map((c) => <div key={c.id} className="border-t pt-2">
                 <p className="font-bold">{c.nombre}</p>

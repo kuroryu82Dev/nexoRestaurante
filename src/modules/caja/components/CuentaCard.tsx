@@ -22,6 +22,7 @@ interface Props {
     cuenta: Cuenta;
 
     nombresComensales: string[];
+    nombrePagador?: string;
 
     onCobrar?: (cuenta: Cuenta) => void;
 
@@ -68,6 +69,7 @@ const tipoLabels = {
 export function CuentaCard({
     cuenta,
     nombresComensales,
+    nombrePagador,
     onCobrar,
     onReemplazar,
 }: Props) {
@@ -88,6 +90,7 @@ export function CuentaCard({
                     <p className="mt-1 text-sm text-slate-500">
                         {nombresComensales.join(', ')}
                     </p>
+                    {nombrePagador && <p className="mt-1 font-semibold text-slate-700">Paga {nombrePagador}</p>}
                 </div>
 
                 <span

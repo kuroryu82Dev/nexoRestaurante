@@ -80,6 +80,7 @@ export function OrdenPage() {
     const cuentas = useCajaStore((state) => state.cuentas);
     const estadoCaptura = obtenerEstadoCaptura(ordenActiva, cuentas);
     const ordenBloqueada = estadoCaptura.bloqueada;
+    const puedeAgrupar = Boolean(ordenActiva && ordenActiva.estado !== 'PAGADA' && ordenActiva.estado !== 'CANCELADA');
 
     const [categoriaSeleccionada, setCategoriaSeleccionada] =
         useState(categoriasActivas[0]?.id ?? '');
@@ -359,6 +360,7 @@ export function OrdenPage() {
                             ? 'La orden ya tiene pagos registrados. No se puede modificar el consumo cobrado.'
                             : 'Esta orden está cerrada.'}</p>
                     <div className="mt-2 flex flex-wrap gap-3">
+                        {puedeAgrupar && <button type="button" onClick={() => setAgrupandoCuenta(true)} className="min-h-11 rounded-xl bg-indigo-700 px-4 font-semibold text-white">Agrupar comensales pendientes</button>}
                         {estadoCaptura.puedeRetomar && <button type="button" onClick={retomarCaptura} className="min-h-11 rounded-xl bg-blue-700 px-4 font-semibold text-white">Agregar más productos</button>}
                         {tienePermiso('CAJA') && <button type="button" onClick={() => navigate(`/pagos?orden=${encodeURIComponent(ordenActiva.id)}`)} className="min-h-11 rounded-xl bg-amber-200 px-4 font-semibold">Ver cuenta en Caja</button>}
                     </div>
@@ -429,7 +431,7 @@ export function OrdenPage() {
                 </section>
             </div>}
 
-            {agrupandoCuenta && ordenActiva && !ordenBloqueada && <AgruparCuentasModal
+            {agrupandoCuenta && ordenActiva && puedeAgrupar && <AgruparCuentasModal
                 orden={ordenActiva} cuentas={cuentas.filter((c) => c.ordenId === ordenActiva.id && c.estado !== 'REEMPLAZADA' && c.estado !== 'CANCELADA')}
                 onClose={() => setAgrupandoCuenta(false)} onConfirm={() => {
                     setAgrupandoCuenta(false);

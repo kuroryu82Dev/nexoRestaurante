@@ -89,6 +89,7 @@ export function CajaPage() {
                                 </div>}
                                 <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                                     {activas.map((cuenta) => <CuentaCard key={cuenta.id} cuenta={cuenta}
+                                        nombrePagador={orden.comensales.find((c) => c.id === cuenta.pagadorComensalId)?.nombre}
                                         nombresComensales={orden.comensales.filter((c) => cuenta.comensalesIds.includes(c.id)).map((c) => c.nombre)}
                                         onCobrar={(c) => { setCuentaId(c.id); setUltimoPago(null); setError(''); setMensaje(''); }} />)}
                                 </div>

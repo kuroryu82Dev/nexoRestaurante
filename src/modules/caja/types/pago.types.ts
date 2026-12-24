@@ -57,6 +57,7 @@ export interface Cuenta {
     ordenId: string;
     tipoCuenta: TipoCuenta;
     comensalesIds: string[];
+    pagadorComensalId?: string;
     subtotal: number;
     propina: Propina;
     total: number;
