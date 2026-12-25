@@ -159,6 +159,11 @@ export function OrdenPage() {
 
         if (!mesaId) return;
 
+        if (useMesaStore.getState().mesas.find((m) => m.id === mesaId)?.estado === 'RESERVADA') {
+            navigate('/mesas', { replace: true });
+            return;
+        }
+
         const ordenExistente = activarOrdenPorMesa(mesaId);
 
         if (ordenExistente) return;
@@ -179,6 +184,7 @@ export function OrdenPage() {
         activarOrden,
         activarOrdenPorMesa,
         crearOrden,
+        navigate,
     ]);
 
     useEffect(() => {

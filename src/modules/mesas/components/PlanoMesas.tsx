@@ -79,6 +79,7 @@ export function PlanoMesas({ mesas, seleccionadaId, editando, bloqueadas, onSele
                     }}>
                     <span className="max-w-full break-words">{mesa.nombreVisual}</span>
                     <span className="mt-1 text-[10px] font-normal">{mesa.capacidad} lugares</span>
+                    {!editando && mesa.estado === 'RESERVADA' && <span className="max-w-full truncate text-[10px]">Reservada{mesa.reserva ? ` · ${mesa.reserva.nombre}` : ''}</span>}
                     {!editando && <span className="text-[10px]">${mesa.total.toFixed(2)}</span>}
                     {editando && !puedeMover && <span className="text-[10px]">{!onMover ? 'Área inactiva' : mesa.estado === 'RESERVADA' ? 'Reservada' : 'En servicio'}</span>}
                 </button>;

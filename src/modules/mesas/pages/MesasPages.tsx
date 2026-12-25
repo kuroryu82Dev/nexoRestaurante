@@ -22,6 +22,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { MesaCard } from '../components/MesaCard';
 import { AbrirMesaModal } from '../components/AbrirMesaModal';
+import { ReservaMesaModal } from '../components/ReservaMesaModal';
 import { useMesaStore } from '../store/mesa.store';
 import { PlanoMesas } from '../components/PlanoMesas';
 import { tienePermiso } from '../../administracion/store/admin.store';
@@ -42,6 +43,10 @@ export function MesasPage() {
 
     const [modalAbierto, setModalAbierto] = useState(false);
     const [comensales, setComensales] = useState(1);
+    const [reservaMesaId, setReservaMesaId] = useState<string | null>(null);
+    const mesaReserva = mesas.find((m) => m.id === reservaMesaId);
+    const [mensaje, setMensaje] = useState('');
+    const [error, setError] = useState('');
 
     const seccionesActivas = useMemo(() => {
         return secciones
@@ -69,7 +74,13 @@ export function MesasPage() {
     }, [seccionActual, seccionesActivas]);
 
     const seleccionarMesa = (mesa: Mesa) => {
+        setError(''); setMensaje('');
         setMesaSeleccionada(mesa);
+
+        if (mesa.estado === 'RESERVADA') {
+            setReservaMesaId(mesa.id);
+            return;
+        }
 
         if (mesa.estado === 'LIBRE') {
             setComensales(1);
@@ -101,7 +112,8 @@ export function MesasPage() {
             total: 0,
         };
 
-        abrirMesa(mesaSeleccionada.id, comensales);
+        try { abrirMesa(mesaSeleccionada.id, comensales); }
+        catch (e) { setError(e instanceof Error ? e.message : 'No se pudo abrir la mesa.'); return; }
 
         navigate(`/ordenes/${mesaSeleccionada.id}`, {
             state: {
@@ -164,6 +176,7 @@ export function MesasPage() {
             </div>
 
             <div className="space-y-8">
+                {mensaje && <p role="status" className="rounded-lg bg-green-50 p-3 text-sm text-green-800">{mensaje}</p>}
                 {seccionesParaMostrar.map((seccion) => {
                     const mesasDeSeccion = mesasFiltradas
                         .filter((mesa) => mesa.seccionId === seccion.id)
@@ -204,7 +217,19 @@ export function MesasPage() {
                 onChangeComensales={setComensales}
                 onClose={cerrarModal}
                 onConfirm={confirmarAbrirMesa}
+                error={error}
+                onReservar={() => {
+                    if (!mesaSeleccionada) return;
+                    setReservaMesaId(mesaSeleccionada.id); cerrarModal();
+                }}
             />
+            {mesaReserva && <ReservaMesaModal key={mesaReserva.id} mesa={mesaReserva}
+                onClose={() => setReservaMesaId(null)}
+                onComplete={(texto) => { setReservaMesaId(null); setMensaje(texto); }}
+                onLlegada={(mesa) => {
+                    setReservaMesaId(null);
+                    navigate(`/ordenes/${mesa.id}`, { state: { mesa, comensales: mesa.comensales } });
+                }} />}
         </section>
     );
 }

@@ -45,6 +45,8 @@ export function MesaCard({ mesa, onClick }: Props) {
 
             <p className="mt-1 text-sm">Capacidad: {mesa.capacidad}</p>
 
+            {mesa.estado === 'RESERVADA' && <p className="mt-1 text-xs font-semibold">Reservada{mesa.reserva && <> · {mesa.reserva.nombre}<br />{new Date(mesa.reserva.fechaHora).toLocaleString('es-MX')}</>}</p>}
+
             <p className="mt-1 text-sm font-semibold">${mesa.total.toFixed(2)}</p>
         </button>
     );

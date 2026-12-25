@@ -7,6 +7,8 @@ interface Props {
     onChangeComensales: (value: number) => void;
     onClose: () => void;
     onConfirm: () => void;
+    onReservar: () => void;
+    error?: string;
 }
 
 export function AbrirMesaModal({
@@ -16,6 +18,8 @@ export function AbrirMesaModal({
     onChangeComensales,
     onClose,
     onConfirm,
+    onReservar,
+    error,
 }: Props) {
     if (!open || !mesa) return null;
 
@@ -73,6 +77,10 @@ export function AbrirMesaModal({
                         La cantidad supera la capacidad sugerida de la mesa.
                     </div>
                 )}
+
+                {error && <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+
+                <button type="button" onClick={onReservar} className="mb-4 min-h-11 w-full rounded-xl border border-blue-200 px-4 font-semibold text-blue-700 hover:bg-blue-50">Reservar esta mesa</button>
 
                 <div className="flex justify-end gap-3">
                     <button

@@ -17,7 +17,7 @@
 
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { Mesa, MesaEstado } from '../types/mesa.types';
+import type { DatosReservaMesa, Mesa, MesaEstado } from '../types/mesa.types';
 import type { Seccion } from '../types/seccion.types';
 import { mesasIniciales, seccionesIniciales } from '../data/distribucionInicial';
 import { useOrdenStore } from '../../ordenes/store/orden.store';
@@ -43,6 +43,9 @@ interface MesaStore {
     setMesas: (mesas: Mesa[]) => void;
 
     abrirMesa: (mesaId: string, comensales: number) => void;
+    reservarMesa: (mesaId: string, datos: DatosReservaMesa) => void;
+    cancelarReservaMesa: (mesaId: string, reservaId?: string) => void;
+    confirmarLlegadaReserva: (mesaId: string, reservaId: string) => Mesa;
 
     actualizarTotalMesa: (mesaId: string, total: number) => void;
 
@@ -115,7 +118,45 @@ export const useMesaStore = create<MesaStore>()(
                 set({ mesas });
             },
 
+            reservarMesa: (mesaId, datos) => {
+                const mesa = get().mesas.find((m) => m.id === mesaId);
+                if (!mesa) throw new Error('La mesa ya no existe.');
+                validarMesaLibre(mesa);
+                if (!get().secciones.some((s) => s.id === mesa.seccionId && s.activa)) throw new Error('El área de la mesa está inactiva.');
+                const nombre = datos.nombre.trim();
+                const telefono = datos.telefono.trim();
+                const fecha = new Date(datos.fechaHora);
+                if (!nombre || nombre.length > 100) throw new Error('Indica un nombre de hasta 100 caracteres.');
+                if (!/^[+\d\s().-]+$/.test(telefono) || telefono.replace(/\D/g, '').length < 7 || telefono.replace(/\D/g, '').length > 15) throw new Error('Indica un teléfono válido de 7 a 15 dígitos.');
+                if (!Number.isFinite(fecha.getTime()) || fecha.getTime() <= Date.now()) throw new Error('Selecciona una fecha y hora futuras.');
+                if (!Number.isInteger(datos.comensales) || datos.comensales < 1 || datos.comensales > mesa.capacidad) throw new Error(`La reserva debe ser para entre 1 y ${mesa.capacidad} personas.`);
+                if (datos.notas.length > 500) throw new Error('Las notas deben tener hasta 500 caracteres.');
+                const reserva = { ...datos, nombre, telefono, notas: datos.notas.trim(), fechaHora: fecha.toISOString(),
+                    id: crypto.randomUUID(), fechaCreacion: new Date().toISOString() };
+                set((state) => ({ mesas: state.mesas.map((m) => m.id === mesaId
+                    ? { ...m, estado: 'RESERVADA', reserva, comensales: reserva.comensales, total: 0 } : m) }));
+            },
+            cancelarReservaMesa: (mesaId, reservaId) => {
+                const mesa = get().mesas.find((m) => m.id === mesaId);
+                if (!mesa || mesa.estado !== 'RESERVADA' || (reservaId && mesa.reserva?.id !== reservaId)) throw new Error('La reserva cambió o ya no está activa.');
+                if (ordenesAbiertas().some((o) => o.mesaId === mesaId)) throw new Error('La mesa tiene una orden abierta.');
+                set((state) => ({ mesas: state.mesas.map((m) => m.id === mesaId
+                    ? { ...m, estado: 'LIBRE', reserva: undefined, comensales: 0, total: 0 } : m) }));
+            },
+            confirmarLlegadaReserva: (mesaId, reservaId) => {
+                const mesa = get().mesas.find((m) => m.id === mesaId);
+                if (!mesa || mesa.estado !== 'RESERVADA' || !mesa.reserva || mesa.reserva.id !== reservaId) throw new Error('La reserva cambió o ya no está activa.');
+                if (ordenesAbiertas().some((o) => o.mesaId === mesaId)) throw new Error('La mesa tiene una orden abierta.');
+                const ocupada: Mesa = { ...mesa, estado: 'OCUPADA', reserva: undefined, comensales: mesa.reserva.comensales, total: 0 };
+                set((state) => ({ mesas: state.mesas.map((m) => m.id === mesaId ? ocupada : m) }));
+                return ocupada;
+            },
             abrirMesa: (mesaId, comensales) => {
+                const mesa = get().mesas.find((m) => m.id === mesaId);
+                if (!mesa) throw new Error('La mesa ya no existe.');
+                if (mesa.estado === 'RESERVADA') throw new Error('Confirma la llegada o cancela la reserva antes de abrir la mesa.');
+                validarMesaLibre(mesa);
+                if (!Number.isInteger(comensales) || comensales < 1 || comensales > 100) throw new Error('Indica entre 1 y 100 comensales.');
                 set((state) => ({
                     mesas: state.mesas.map((mesa) =>
                         mesa.id === mesaId
@@ -144,6 +185,7 @@ export const useMesaStore = create<MesaStore>()(
             },
 
             liberarMesa: (mesaId) => {
+                if (get().mesas.find((m) => m.id === mesaId)?.estado === 'RESERVADA') throw new Error('Cancela la reserva antes de liberar la mesa.');
                 set((state) => ({
                     mesas: state.mesas.map((mesa) =>
                         mesa.id === mesaId

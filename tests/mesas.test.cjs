@@ -34,6 +34,79 @@ function nuevaMesa(cambios = {}) {
         forma: 'CUADRADA', posicion: { x: 400, y: 100 }, dimension: { width: 120, height: 120 }, ...cambios };
 }
 
+function datosReserva(cambios = {}) {
+    return { nombre: ' Ana López ', telefono: '55 1234 5678', fechaHora: new Date(Date.now() + 3600000).toISOString(),
+        comensales: 3, notas: ' Cumpleaños ', ...cambios };
+}
+
+test('reserva persiste datos, aparta mesa sin crear orden y evita dobles reservas', async () => {
+    estado().reservarMesa('salon-1', datosReserva());
+    const mesa = estado().mesas.find((m) => m.id === 'salon-1');
+    assert.equal(mesa.estado, 'RESERVADA');
+    assert.equal(mesa.comensales, 3);
+    assert.equal(mesa.reserva.nombre, 'Ana López');
+    assert.equal(mesa.reserva.notas, 'Cumpleaños');
+    assert.equal(useOrdenStore.getState().ordenes.length, 0);
+    assert.throws(() => estado().reservarMesa(mesa.id, datosReserva()));
+    assert.throws(() => estado().abrirMesa(mesa.id, 1));
+    assert.throws(() => estado().liberarMesa(mesa.id));
+    assert.throws(() => useOrdenStore.getState().crearOrden({ mesaId: mesa.id, tipo: 'COMER_AQUI', cantidadComensales: 1 }), /reserva/);
+    assert.throws(() => estado().eliminarMesa(mesa.id));
+    assert.throws(() => estado().cambiarActividadSeccion('salon', false));
+    await useMesaStore.persist.rehydrate();
+    assert.deepEqual(estado().mesas.find((m) => m.id === mesa.id), mesa);
+});
+
+test('confirmar llegada abre mesa con comensales reservados y permite capturar la orden', () => {
+    estado().reservarMesa('salon-1', datosReserva());
+    const reserva = estado().mesas[0].reserva;
+    assert.throws(() => estado().confirmarLlegadaReserva('salon-1', 'anterior'));
+    const mesa = estado().confirmarLlegadaReserva('salon-1', reserva.id);
+    assert.equal(mesa.estado, 'OCUPADA');
+    assert.equal(mesa.comensales, 3);
+    assert.equal(mesa.reserva, undefined);
+    const orden = useOrdenStore.getState().crearOrden({ mesaId: mesa.id, seccionId: mesa.seccionId, tipo: 'COMER_AQUI', cantidadComensales: mesa.comensales });
+    assert.equal(orden.comensales.length, 3);
+    assert.throws(() => estado().confirmarLlegadaReserva(mesa.id, reserva.id));
+    assert.throws(() => estado().cancelarReservaMesa(mesa.id, reserva.id));
+    assert.equal(useOrdenStore.getState().ordenes.length, 1);
+});
+
+test('cancelación libera mesa y una acción vieja no cancela una reserva nueva', async () => {
+    estado().reservarMesa('salon-1', datosReserva());
+    const anterior = estado().mesas[0].reserva.id;
+    estado().cancelarReservaMesa('salon-1', anterior);
+    assert.equal(estado().mesas[0].estado, 'LIBRE');
+    assert.equal(estado().mesas[0].comensales, 0);
+    assert.equal(estado().mesas[0].reserva, undefined);
+    estado().reservarMesa('salon-1', datosReserva({ nombre: 'Otra persona' }));
+    const nueva = estado().mesas[0].reserva;
+    assert.throws(() => estado().cancelarReservaMesa('salon-1', anterior));
+    assert.throws(() => estado().confirmarLlegadaReserva('salon-1', anterior));
+    await useMesaStore.persist.rehydrate();
+    assert.equal(estado().mesas[0].reserva.id, nueva.id);
+    estado().cancelarReservaMesa('salon-1', nueva.id);
+    await useMesaStore.persist.rehydrate();
+    assert.equal(estado().mesas[0].estado, 'LIBRE');
+    assert.equal(useOrdenStore.getState().ordenes.length, 0);
+});
+
+test('reserva rechaza datos inválidos, áreas inactivas y mesas en servicio sin alterar el estado', () => {
+    const antes = structuredClone(estado().mesas);
+    for (const cambios of [{ nombre: ' ' }, { nombre: 'a'.repeat(101) }, { telefono: '123' }, { telefono: 'abcdefghij' },
+        { fechaHora: 'inválida' }, { fechaHora: new Date(Date.now() - 60000).toISOString() },
+        { comensales: 0 }, { comensales: 1.5 }, { comensales: 5 }, { notas: 'a'.repeat(501) }]) {
+        assert.throws(() => estado().reservarMesa('salon-1', datosReserva(cambios)));
+        assert.deepEqual(estado().mesas, antes);
+    }
+    assert.throws(() => estado().reservarMesa('no-existe', datosReserva()));
+    estado().cambiarActividadSeccion('salon', false);
+    assert.throws(() => estado().reservarMesa('salon-1', datosReserva()), /inactiva/);
+    estado().cambiarActividadSeccion('salon', true);
+    useOrdenStore.getState().crearOrden({ mesaId: 'salon-1', tipo: 'COMER_AQUI', cantidadComensales: 1 });
+    assert.throws(() => estado().reservarMesa('salon-1', datosReserva()));
+});
+
 test('crear, renombrar y ordenar áreas persiste sin alterar mesas en servicio', async () => {
     estado().guardarSeccion({ nombre: ' Jardín ', descripcion: 'Mesas exteriores' });
     const jardin = estado().secciones.find((s) => s.nombre === 'Jardín');

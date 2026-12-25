@@ -22,6 +22,7 @@ import { persist } from 'zustand/middleware';
 import { consumirProductosOrden } from '../../inventario/services/consumoOrden';
 import { useInventarioStore } from '../../inventario/store/inventario.store';
 import { obtenerResponsable } from '../../administracion/store/admin.store';
+import { useMesaStore } from '../../mesas/store/mesa.store';
 
 import type {
     Comensal,
@@ -306,6 +307,9 @@ export const useOrdenStore = create<OrdenStore>()(
                 clienteTelefono,
             }) => {
                 if (mesaId) {
+                    if (useMesaStore.getState().mesas.find((m) => m.id === mesaId)?.estado === 'RESERVADA') {
+                        throw new Error('Confirma la llegada de la reserva antes de crear una orden.');
+                    }
                     const ordenExistente = get().obtenerOrdenPorMesa(mesaId);
 
                     if (ordenExistente) {
